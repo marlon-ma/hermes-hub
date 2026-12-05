@@ -1,0 +1,15 @@
+# Overlay on the runtime gateway compose project (not the Steel project):
+# docker compose -f ../runtime/compose.pilot.yaml -f compose.jev-gateway.yaml ...
+# Provision the mode-0600 browser service routes before starting this overlay.
+services:
+  model-gateway:
+    environment:
+      MODEL_GATEWAY_BROWSER_ROUTES_FILE: /run/secrets/browser-model-gateway-routes.json
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/secrets/browser-model-gateway-routes.json:/run/secrets/browser-model-gateway-routes.json:ro
+    networks:
+      - browser-model-gateway
+networks:
+  browser-model-gateway:
+    external: true
+    name: hermes-browser-model-gateway

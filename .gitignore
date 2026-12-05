@@ -1,0 +1,14 @@
+# Local Netlify folder
+.netlify
+__pycache__/
+*.pyc
+
+# Generated image working files; final assets live under public/.
+hermes-hub/tmp/
+.gstack/
+
+# Local Python environment for runtime-worker tests
+.venv/
+
+# Machine-local Supabase profile wrapper (Hawala for this project)
+hermes-hub/bin/

@@ -1,0 +1,80 @@
+/* Shared room chat (/rooms — room-chat.tsx). Tonal layering: the room is a
+   raised panel, the header is a well band, bubbles are tinted, the composer
+   sits on a well. No rules between any of them. */
+@layer components {
+  .room-chat {
+    display: flex; flex-direction: column; height: calc(100dvh - 48px);
+    max-width: 860px; margin: 0 auto; border: 0;
+    border-radius: var(--radius-lg); background: var(--surface);
+    box-shadow: var(--ring), var(--shadow-panel);
+    overflow: hidden;
+  }
+  /* .room-chat-head is unused: room-chat.tsx renders its header via workspace-experience.module.css .roomHeader (chat area). */
+
+  .room-transcript {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 18px 18px 8px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .room-message { display: flex; gap: 9px; align-items: flex-start; }
+  .room-message[data-role="user"] { justify-content: flex-end; }
+  .room-message-avatar { flex: none; margin-top: 2px; }
+  .room-message-body { min-width: 0; max-width: min(78%, 620px); display: grid; gap: 4px; }
+  .room-message[data-role="user"] .room-message-body { justify-items: end; }
+  .room-message-name { display: flex; align-items: center; gap: 7px; color: var(--ink-soft); font-size: var(--text-2xs); font-weight: var(--weight-bold); }
+  .room-message-name em { font-style: normal; font-size: var(--text-2xs); font-weight: var(--weight-regular); color: var(--ink-faint); }
+  .room-message-name em[data-status="error"] { color: var(--attention); }
+  .room-message p {
+    margin: 0; padding: 10px 13px; border: 0;
+    border-radius: 14px; background: var(--well); color: var(--ink);
+    font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .room-message[data-role="user"] p {
+    background: var(--accent-soft); color: var(--accent-ink);
+  }
+  .room-message-warning,
+  .room-message-error {
+    display: inline-flex; align-items: center; gap: 5px; color: var(--attention);
+    font-size: var(--text-2xs); line-height: 1.4;
+  }
+
+  .room-composer {
+    display: flex; align-items: flex-end; gap: 8px; padding: 12px 16px;
+    background: var(--well);
+  }
+  .room-composer textarea {
+    flex: 1; min-height: 42px; max-height: 160px; resize: none; padding: 11px 13px;
+    border: 0; border-radius: 13px; background: var(--surface);
+    color: var(--ink); font: inherit; font-size: var(--text-sm); line-height: 1.45; outline: 0;
+    box-shadow: var(--ring);
+    transition: box-shadow 140ms var(--ease-out);
+  }
+  .room-composer textarea:focus-visible { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--focus); }
+  .room-composer-send {
+    width: 42px; height: 42px; flex: none; display: grid; place-items: center;
+    border: 0; border-radius: 13px; background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .room-composer-send:disabled { opacity: 0.45; cursor: not-allowed; }
+  .room-composer-stop { background: var(--attention); }
+  .room-send-hint, .room-send-error {
+    margin: 0; padding: 4px 16px 12px; color: var(--ink-faint);
+    font-size: var(--text-2xs); text-align: center; background: var(--well);
+  }
+  .room-send-error { color: var(--attention); }
+
+  .room-list-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .room-card {
+    display: grid; gap: 10px; padding: 18px; border: 0;
+    border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
+    box-shadow: var(--ring), var(--shadow-panel);
+    text-decoration: none; transition: box-shadow 160ms var(--ease-out), transform 160ms var(--ease-out);
+  }
+  .room-card:hover { box-shadow: var(--ring-strong), var(--shadow-float); transform: translateY(-1px); }
+  .room-card-head { display: flex; align-items: center; gap: 10px; }
+  .room-card-icon {
+    width: 36px; height: 36px; display: grid; place-items: center;
+    border-radius: 11px; background: var(--accent-soft); color: var(--accent-ink);
+  }
+  .room-card strong { font-size: var(--text-md); font-weight: var(--weight-bold); }
+  .room-card p { margin: 0; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.5; }
+  .room-card-meta { display: flex; align-items: center; gap: 6px; color: var(--ink-faint); font-size: var(--text-2xs); }
+}

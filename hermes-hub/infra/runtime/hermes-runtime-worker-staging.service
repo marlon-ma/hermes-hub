@@ -1,0 +1,28 @@
+[Unit]
+Description=Hermes Hub outbound runtime bridge (staging)
+# Staging worker: same binary/launch path as production, but its env file points
+# at the STAGING Supabase project (its own bridge user) and a staging targets
+# file (HERMES_RUNTIME_TARGETS_FILE=.../runtime-targets.staging.json). The
+# worker is multi-instance-safe by construction: env-file-driven config,
+# per-user claims (private.runtime_worker_serves_runtime). Install only when
+# docs/STAGING_RUNBOOK.md step 3 provisions the staging runtime.
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes
+Environment=HERMES_BRIDGE_CONFIG=/home/hermes/.config/hermes-hub/runtime-worker-staging.env
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=DOCKER_HOST=unix:///run/user/1000/docker.sock
+Environment=HERMES_CRON_OUTBOX_DIR=/home/hermes/cron-outbox-staging
+ExecStart=/home/hermes/.local/bin/hermes-runtime-worker-launch
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=600
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

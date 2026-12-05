@@ -1,0 +1,5 @@
+# Insert in the Hub site block in place of an unconditional encode directive.
+# Caddy 2.6.2 does not flush its active encoder for SSE (including zstd), and
+# does not honor response Cache-Control: no-transform. Preserve chat delivery.
+@hermes_compressible not path /api/hermes/chat
+encode @hermes_compressible zstd gzip

@@ -1,0 +1,14 @@
+# Host-side Python dependencies: the runtime worker (systemd, system python3)
+# and the local test suite.
+#
+# This file is deliberately short. The other third-party names this directory
+# imports — mcp, httpx, psycopg, google-auth, google-auth-oauthlib — are only
+# imported by scripts that run *inside* the hermes-agent container image, which
+# already provides them (agent_registry_mcp.py, hawala_sql_read.py,
+# personal_composio_cli.py, …). Listing them here would suggest the host needs
+# them; it does not, and `hermes-runtime-worker-launch` runs on system python3.
+#
+# Without PyYAML, test_company_integrations, test_company_config_apply and
+# test_ensure_personal_agent_builder fail with ImportError at
+# hermes_runtime_worker.py:24. That is a missing dependency, not broken code.
+PyYAML>=6.0

@@ -1,0 +1,6 @@
+# Optional local transport tests. The host worker itself needs only requirements.txt.
+-r requirements.txt
+# Registry sidecar version. Also run the HTTP tests in a second venv with mcp==2.0.0.
+mcp==1.28.1
+httpx>=0.27
+Pillow>=11,<13

@@ -1,0 +1,43 @@
+# Live view bridge: publishes the owner-gated viewer to the host loopback so
+# the host Caddy can serve it at BROWSER_PUBLIC_VIEW_BASE_URL. Steel itself
+# stays on the internal browser-control network with no egress of its own —
+# only the authenticated gateway can reach Steel's page casting endpoint.
+#
+# Usage (with compose.browser.yaml):
+#   docker compose --env-file ../../browser.env \
+#     -f compose.browser.yaml -f compose.liveview.yaml up -d
+services:
+  liveview-gateway:
+    build:
+      context: ../../browser-liveview
+    restart: unless-stopped
+    environment:
+      BROWSER_LIVEVIEW_SECRET: ${BROWSER_LIVEVIEW_SECRET:?Set the same server-only secret in Hub and browser.env}
+      BROWSER_HUB_ORIGIN: ${BROWSER_HUB_ORIGIN:?Set the authenticated Hub HTTPS origin}
+      BROWSER_PUBLIC_VIEW_BASE_URL: ${BROWSER_PUBLIC_VIEW_BASE_URL:?Set the public viewer HTTPS origin}
+      STEEL_BASE_URL: http://steel:3000
+    depends_on:
+      - steel
+    networks:
+      - browser-control
+      - browser-egress
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  liveview:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./nginx.liveview.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:9224:8080"
+    depends_on:
+      - liveview-gateway
+    networks:
+      - browser-control
+      - browser-egress
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,51 @@
+/* Distilled memory graph (React Flow). Tonal: the canvas is a soft radial
+   field with a 1px ring shadow for an edge; nodes are glowing dots (their
+   halo is a box-shadow, not a border); legend items are tonal pills. */
+
+.memory-graph { position: relative; width: 100%; height: 440px; border: 0; border-radius: var(--radius-lg); background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--info) 9%, transparent), transparent 60%), radial-gradient(circle at 18% 82%, color-mix(in srgb, var(--positive) 7%, transparent), transparent 55%), var(--well); box-shadow: var(--ring); overflow: hidden; }
+.memory-graph .react-flow__attribution { display: none; }
+.memory-graph .react-flow__controls { border: 0; border-radius: 10px; overflow: hidden; box-shadow: var(--ring), var(--shadow-panel); }
+.memory-graph .react-flow__controls-button { border: 0; background: var(--surface); color: var(--ink-soft); }
+.memory-graph .react-flow__controls-button:hover { background: var(--surface-hover); }
+.memory-graph .react-flow__controls-button svg { fill: currentColor; }
+.memory-graph-flow-hidden { visibility: hidden; }
+.memory-graph-loading { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--ink-faint); font-size: var(--text-xs); letter-spacing: 0.03em; }
+.memory-graph-loading-dot { width: 12px; height: 12px; border-radius: 50%; background: #4f9ee8; box-shadow: 0 0 18px rgba(79, 158, 232, 0.9), 0 0 40px rgba(79, 158, 232, 0.45); animation: memory-pulse 1.4s ease-in-out infinite; }
+@keyframes memory-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.6); opacity: 0.55; } }
+
+.memory-graph-node { display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; transition: transform 140ms var(--ease-out); position: relative; }
+.memory-graph-node .react-flow__handle { opacity: 0; pointer-events: none; }
+.memory-graph-node:hover { transform: scale(1.35); z-index: 2; }
+.memory-graph-node-dot { width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.memory-graph-node-label,
+.memory-graph-entity-label {
+  position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%);
+  max-width: 200px; padding: 4px 8px; border-radius: 8px;
+  background: var(--surface); color: var(--ink-soft); font-size: var(--text-2xs);
+  line-height: 1.35; text-align: center; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; box-shadow: var(--ring), var(--shadow-float);
+  pointer-events: none; opacity: 0; transition: opacity 120ms var(--ease-out);
+}
+.memory-graph-entity-label { max-width: 220px; color: var(--ink); font-weight: var(--weight-bold); }
+.memory-graph-node:hover .memory-graph-node-label,
+.memory-graph-node:hover .memory-graph-entity-label { opacity: 1; }
+
+.memory-graph-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.memory-graph-tools > .small { flex: 1 1 200px; }
+.memory-graph-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.memory-graph-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent); }
+.memory-graph-tools .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+
+.memory-graph-source { margin-top: 4px; max-height: none; padding: 0; }
+.memory-entity-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 10px; }
+.memory-entity-head h3 { margin-top: 3px; font-family: var(--font-display); font-size: 20px; font-weight: var(--weight-bold); }
+.memory-entity-memories { display: grid; gap: var(--tile-gap); padding: 4px 12px 12px; }
+.memory-entity-memory {
+  display: grid; gap: 3px; padding: 10px 12px; border: 0;
+  border-radius: 12px; background: var(--well); color: var(--ink); text-align: left;
+  font-size: var(--text-xs); line-height: 1.55; cursor: pointer;
+  transition: background 140ms var(--ease-out);
+}
+.memory-entity-memory:hover { background: var(--surface-hover); }
+
+.memory-graph-wrap { display: grid; gap: 10px; }

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+profile="${1:-}"
+port="${2:-}"
+
+if [[ ! "$profile" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$ ]]; then
+  echo "profile_api_startup=failed reason=invalid_profile" >&2
+  exit 2
+fi
+if [[ ! "$port" =~ ^[0-9]{2,5}$ ]] || (( port < 1024 || port > 65535 )); then
+  echo "profile_api_startup=failed reason=invalid_port" >&2
+  exit 2
+fi
+
+hermes_root="${HERMES_ROOT:-/home/hermes/.hermes}"
+python_bin="${HERMES_PYTHON:-$hermes_root/hermes-agent/venv/bin/python}"
+state_root="${HERMES_PROFILE_API_STATE:-/home/hermes/.local/state/hermes-profile-api}"
+lock_file="$state_root/$profile.lock"
+
+mkdir -p "$state_root"
+chmod 700 "$state_root"
+
+exec flock -n "$lock_file" "$python_bin" -m hermes_cli.main \
+  -p "$profile" dashboard \
+  --host 127.0.0.1 \
+  --port "$port" \
+  --skip-build \
+  --no-open

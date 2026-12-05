@@ -1,0 +1,10 @@
+"use client";
+import {useEffect,useState} from 'react';
+import Link from 'next/link';
+import {readTaskOperationStatuses,type TaskOperationStatus} from '@/lib/hermes/task-operation-status';
+export function SwarmQueueStatus({opId,board,runtimeId,onCreated}:{opId:string;board:string;runtimeId:string;onCreated:()=>void}){
+ const [operation,setOperation]=useState<TaskOperationStatus|null>(null),[error,setError]=useState<string|null>(null);
+ useEffect(()=>{let disposed=false,reading=false,settled=false;const controller=new AbortController();async function poll(){if(reading||settled)return;reading=true;try{const result=await readTaskOperationStatuses([opId],{signal:controller.signal});if(disposed)return;setError(result.error);const row=result.operations.find(row=>row.id===opId);if(row){setOperation(row);if(row.status==='done'||row.status==='failed'){settled=true;if(row.status==='done')onCreated();}}else if(!result.error)setError('The queued request could not be found. Completion has not been confirmed.');}finally{reading=false;}}void poll();const timer=setInterval(()=>void poll(),3000);return()=>{disposed=true;controller.abort();clearInterval(timer);};},[opId,onCreated]);
+ const failed=operation?.status==='failed',done=operation?.status==='done';
+ return <div className="task-result-progress" role={failed?'alert':'status'}><strong>{failed?'Collaborative task could not start':done?'Collaborative task graph created':'Collaborative task is queued'}</strong>{failed?<p>{operation.error??'Execution failed. Review permissions and native runtime availability before submitting new work.'}</p>:<p>{done?'Workers can now process their assigned tasks. This confirms creation, not completion.':'Waiting for the runtime to confirm graph creation.'}</p>}{error?<p>{error}</p>:null}{done&&operation?.created_task_id?<Link href={`/tasks?board=${encodeURIComponent(board)}&runtime=${encodeURIComponent(runtimeId)}&task=${encodeURIComponent(operation.created_task_id)}`}>Open collaboration plan</Link>:null}</div>;
+}

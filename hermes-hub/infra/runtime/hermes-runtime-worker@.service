@@ -1,0 +1,29 @@
+[Unit]
+Description=Hermes Hub outbound runtime bridge (instance %i)
+# Stage-1 throughput mitigation (docs/CAPACITY_PLAN.md): one 240s stream
+# head-of-line-blocks every runtime a single worker serves. The claim PATCH
+# (status=eq.queued + claimed_by=is.null) is concurrency-safe and leases are
+# self-scoped, so extra instances of the SAME worker (same env, same Supabase
+# user) can share the queue: `systemctl enable --now hermes-runtime-worker@2`.
+# Do NOT enable instances until test_runtime_job_lease.py is extended to cover
+# two concurrent claimers, and NEVER as a user-level unit (see the 2026-08-06
+# duplicate-worker incident: a user-level copy crash-looped on flock).
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes
+Environment=HERMES_BRIDGE_CONFIG=/home/hermes/.config/hermes-hub/runtime-worker.env
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=DOCKER_HOST=unix:///run/user/1000/docker.sock
+Environment=HERMES_CRON_OUTBOX_DIR=/home/hermes/cron-outbox
+ExecStart=/home/hermes/.local/bin/hermes-runtime-worker-launch
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

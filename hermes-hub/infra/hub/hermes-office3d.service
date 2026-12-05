@@ -1,0 +1,28 @@
+[Unit]
+Description=Hermes Office3D (Claw3D UI + WS proxy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes/office3d/current
+EnvironmentFile=/home/hermes/.config/hermes-hub/office3d.env
+Environment=NODE_ENV=production
+# Binds 127.0.0.1:3002 via PORT/HOST from the env file.
+ExecStart=/home/hermes/.hermes/node/bin/node server/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ProtectSystem=full
+ReadWritePaths=/home/hermes/office3d/current/.next/cache
+# Studio state (settings.json) lives under OPENCLAW_STATE_DIR.
+ReadWritePaths=/home/hermes/.config/office3d
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

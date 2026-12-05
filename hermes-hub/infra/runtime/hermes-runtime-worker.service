@@ -1,0 +1,31 @@
+[Unit]
+Description=Hermes Hub outbound runtime bridge
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes
+Environment=HERMES_BRIDGE_CONFIG=/home/hermes/.config/hermes-hub/runtime-worker.env
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=DOCKER_HOST=unix:///run/user/1000/docker.sock
+# Scheduled-run output copied out of each runtime (cron_output_collector):
+# host-only tree the Hub reads directly, same trust shape as runtime-targets.
+Environment=HERMES_CRON_OUTBOX_DIR=/home/hermes/cron-outbox
+ExecStart=/home/hermes/.local/bin/hermes-runtime-worker-launch
+Restart=on-failure
+RestartSec=3
+# Graceful-stop window: the worker finishes the in-flight turn on SIGTERM
+# before exiting. 90s (the default) SIGKILLs long agent tasks mid-stream; 600s
+# lets them land while keeping deploys bounded.
+TimeoutStopSec=600
+NoNewPrivileges=true
+# Rootless Docker requires access to its user mount namespace, runtime socket,
+# and per-user state. These three filesystem namespace controls leave the
+# socket visible but unusable (EACCES). Isolation remains enforced by the
+# rootless daemon and the worker's allowlisted docker-exec command builder.
+
+[Install]
+WantedBy=multi-user.target

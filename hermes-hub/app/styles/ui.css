@@ -1,0 +1,392 @@
+/* Shared UI vocabulary — "tonal layering, no hairlines".
+   Every surface separates from its neighbour by VALUE (tone, padding, radius,
+   shadow), never by a 1px rule. These classes back the React primitives in
+   components/ui/ and can also be applied to legacy markup directly.
+
+   Vocabulary
+     .ui-panel        raised card: --surface on --canvas, soft ring + shadow
+     .ui-well         recessed group: --well tone, tiles sit inside it
+     .ui-tile-list    vertical list container (gap, no rules)
+     .ui-tile         one row: leading | body | trailing; hover / selected tone
+     .ui-segmented    pill tab strip (role=tablist or nav)
+     .ui-stat-tiles   metric tiles in a row (no border-right dividers)
+     .ui-section-head section title + count + hint + actions
+     .ui-toolbar      search + filters row
+     .ui-field        filled input / select / textarea
+     .ui-pill         status / tag pill, tonal fill, no border
+     .ui-empty        empty state
+     .ui-kv           key/value rows
+     .ui-table        zebra table, no row rules
+     .ui-band         tonal header band inside a panel (replaces border-bottom) */
+@layer components {
+  /* ---- Panels & wells ---------------------------------------------------- */
+  .ui-panel {
+    position: relative;
+    min-width: 0;
+    border: 0;
+    border-radius: var(--workspace-panel-radius);
+    background: var(--surface);
+    box-shadow: var(--ring), var(--shadow-panel);
+  }
+  .ui-panel[data-pad="sm"] { padding: 14px 16px; }
+  .ui-panel[data-pad="md"] { padding: 20px 22px; }
+  .ui-panel[data-pad="lg"] { padding: 28px 30px; }
+  .ui-panel[data-tone="soft"] { background: var(--well); box-shadow: none; }
+  .ui-panel[data-tone="ghost"] { background: transparent; box-shadow: none; }
+  .ui-panel[data-tone="accent"] { background: var(--accent-soft); box-shadow: none; }
+  .ui-panel[data-interactive="true"] { transition: box-shadow 160ms var(--ease-out), transform 160ms var(--ease-out), background 160ms var(--ease-out); }
+  .ui-panel[data-interactive="true"]:hover { box-shadow: var(--ring-strong), var(--shadow-float); transform: translateY(-1px); }
+
+  .ui-well { min-width: 0; padding: 6px; border-radius: calc(var(--tile-radius) + 6px); background: var(--well); }
+  .ui-well[data-pad="md"] { padding: 12px; }
+
+  /* A tonal band at the top of a panel: what a border-bottom header used to be. */
+  .ui-band {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 14px 20px; border-radius: var(--workspace-panel-radius) var(--workspace-panel-radius) 0 0;
+    background: var(--well); color: var(--ink-soft); font-size: var(--text-xs);
+  }
+  .ui-band strong { color: var(--ink); font-size: var(--text-sm); font-weight: var(--weight-bold); }
+  /* PanelBand titleAs="h2"/"h3": a real heading, styled exactly like the strong. */
+  .ui-band :is(h2, h3).ui-band-title { margin: 0; color: var(--ink); font-family: inherit; font-size: var(--text-sm); font-weight: var(--weight-bold); letter-spacing: 0; line-height: 1.4; }
+
+  /* ---- Tiles (rows) ------------------------------------------------------ */
+  .ui-tile-list { display: flex; flex-direction: column; gap: var(--tile-gap); min-width: 0; margin: 0; padding: 0; list-style: none; }
+  .ui-tile-list[data-gap="lg"] { gap: 10px; }
+  .ui-tile-list > li { display: contents; }
+  /* Row direction: a wrapping strip of compact tiles (recent threads, chips that select). */
+  .ui-tile-list[data-direction="row"] { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+  .ui-tile-list[data-direction="row"] > .ui-tile, .ui-tile-list[data-direction="row"] > li > .ui-tile { width: auto; max-width: 100%; }
+  .ui-tile {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    padding: var(--tile-pad-y) var(--tile-pad-x);
+    border: 0;
+    border-radius: var(--tile-radius);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    transition: background 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+  }
+  .ui-tile[data-leading="false"] { grid-template-columns: minmax(0, 1fr) auto; }
+  .ui-tile[data-trailing="false"] { grid-template-columns: auto minmax(0, 1fr); }
+  .ui-tile[data-leading="false"][data-trailing="false"] { grid-template-columns: minmax(0, 1fr); }
+  .ui-tile[data-align="start"] { align-items: start; }
+  .ui-tile[data-size="sm"] { padding: 10px 12px; gap: 11px; }
+  .ui-tile[data-size="lg"] { padding: 18px 20px; gap: 16px; }
+  .ui-tile[data-raised="true"] { background: var(--surface); box-shadow: var(--ring), var(--shadow-panel); }
+  :is(button, a, [role="button"]).ui-tile, .ui-tile[data-interactive="true"] { cursor: pointer; }
+  :is(button, a, [role="button"]).ui-tile:hover, .ui-tile[data-interactive="true"]:hover { background: var(--tile-hover); }
+  .ui-tile[data-raised="true"]:is(button, a, [role="button"]):hover { background: var(--surface); box-shadow: var(--ring-strong), var(--shadow-float); }
+  .ui-tile[aria-selected="true"], .ui-tile[data-selected="true"], .ui-tile[aria-current="page"], .ui-tile[aria-current="true"] { background: var(--tile-selected); }
+  .ui-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ui-tile[aria-disabled="true"], .ui-tile:disabled { opacity: .55; cursor: not-allowed; }
+
+  .ui-tile-leading { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--well); color: var(--ink-soft); }
+  .ui-tile-leading[data-tone="accent"] { background: var(--accent-soft); color: var(--accent-ink); }
+  .ui-tile-leading[data-tone="positive"] { background: var(--positive-soft); color: var(--positive); }
+  .ui-tile-leading[data-tone="info"] { background: var(--info-soft); color: var(--info); }
+  .ui-tile-leading[data-tone="attention"] { background: var(--attention-soft); color: var(--attention); }
+  .ui-tile-leading[data-tone="bare"] { width: auto; height: auto; background: transparent; color: inherit; }
+  .ui-tile-leading svg { width: 18px; height: 18px; }
+  .ui-tile-body { min-width: 0; display: grid; gap: 3px; }
+  .ui-tile-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: var(--text-md); font-weight: var(--weight-bold); line-height: 1.4; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+  .ui-tile-description { color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.55; overflow-wrap: anywhere; }
+  .ui-tile-description[data-clamp="1"] { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .ui-tile-description[data-clamp="2"] { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ui-tile-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; color: var(--ink-faint); font-size: var(--text-2xs); }
+  .ui-tile-meta > * { display: inline-flex; align-items: center; gap: 5px; }
+  .ui-tile-trailing { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; color: var(--ink-faint); font-size: var(--text-xs); text-align: right; }
+  .ui-tile-trailing[data-stack="true"] { flex-direction: column; align-items: flex-end; gap: 3px; }
+
+  /* Status dot: replaces the coloured left stripe on cards. */
+  .ui-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ink-faint); }
+  .ui-dot[data-tone="positive"] { background: var(--positive); box-shadow: 0 0 0 3px var(--positive-soft); }
+  .ui-dot[data-tone="info"] { background: var(--info); box-shadow: 0 0 0 3px var(--info-soft); }
+  .ui-dot[data-tone="attention"] { background: var(--attention); box-shadow: 0 0 0 3px var(--attention-soft); }
+  .ui-dot[data-tone="accent"] { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .ui-dot[data-tone="muted"] { background: var(--line-strong); }
+  .ui-dot[data-live="true"] { animation: ui-pulse 1.8s var(--ease-out) infinite; }
+
+  /* ---- Segmented tabs ---------------------------------------------------- */
+  .ui-segmented {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 2px;
+    max-width: 100%;
+    padding: 4px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--well);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ui-segmented::-webkit-scrollbar { display: none; }
+  .ui-segmented[data-stretch="true"] { display: flex; }
+  .ui-segmented[data-stretch="true"] > :is(button, a) { flex: 1 1 0; }
+  .ui-segmented > :is(button, a) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    gap: 7px;
+    min-height: var(--segmented-item-height);
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+  }
+  .ui-segmented > :is(button, a):hover { color: var(--ink); }
+  .ui-segmented > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [data-active="true"]) {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--ring), 0 1px 2px rgba(31, 30, 29, 0.06);
+  }
+  .ui-segmented > :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ui-segmented > :is(button, a) :is(small, em, [data-tab-count]) {
+    display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+    border-radius: var(--radius-pill); background: var(--tile-hover); color: var(--ink-soft);
+    font-size: var(--text-2xs); font-style: normal; font-weight: var(--weight-bold); line-height: 1;
+  }
+  .ui-segmented > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [data-active="true"]) :is(small, em, [data-tab-count]) { background: var(--accent-soft); color: var(--accent-ink); }
+  .ui-segmented > :is(button, a) svg { width: 15px; height: 15px; }
+  .ui-segmented[data-size="sm"] { padding: 3px; border-radius: 10px; }
+  .ui-segmented[data-size="sm"] > :is(button, a) { min-height: 32px; padding: 0 10px; border-radius: 7px; font-size: var(--text-xs); }
+
+  /* ---- Section heads ----------------------------------------------------- */
+  .ui-section-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; margin: 0 0 12px; }
+  .ui-section-head > h2, .ui-section-head > h3, .ui-section-title { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: var(--weight-black); letter-spacing: -0.02em; line-height: 1.3; }
+  .ui-section-head[data-size="lg"] .ui-section-title, .ui-section-head[data-size="lg"] > :is(h2, h3) { font-size: var(--text-xl); }
+  /* With an eyebrow the title sits on a second line, so count / hint / actions
+     line up with the title's baseline instead of floating between the two. */
+  .ui-section-head:has(> .ui-stack > .ui-eyebrow) { align-items: last baseline; }
+  .ui-section-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--well); color: var(--ink-soft); font-size: var(--text-2xs); font-weight: var(--weight-bold); }
+  .ui-section-hint { color: var(--ink-faint); font-size: var(--text-xs); }
+  .ui-section-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .ui-eyebrow { display: block; color: var(--accent-ink); font-size: var(--text-2xs); font-weight: var(--weight-black); letter-spacing: .12em; line-height: 1.4; text-transform: uppercase; }
+  .ui-eyebrow[data-tone="muted"] { color: var(--ink-faint); }
+  /* Collapsible section toggle (Tasks inbox sections etc.) — a button in the head. */
+  .ui-section-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; margin-left: -4px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .ui-section-toggle:hover { background: var(--tile-hover); }
+  .ui-section-toggle svg { width: 16px; height: 16px; color: var(--ink-faint); transition: transform 160ms var(--ease-out); }
+  .ui-section-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+
+  /* ---- Toolbar & fields -------------------------------------------------- */
+  .ui-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .ui-toolbar > .ui-field[data-grow="true"], .ui-toolbar > .ui-search { flex: 1 1 260px; }
+  .ui-toolbar-spacer { flex: 1; }
+  .ui-field, .ui-search {
+    display: flex; align-items: center; gap: 9px; min-width: 0; min-height: var(--control-height);
+    padding: 0 13px; border: 0; border-radius: var(--radius-md);
+    background: var(--field-bg); color: var(--ink);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+  }
+  .ui-field:hover, .ui-search:hover { background: color-mix(in srgb, var(--field-bg) 70%, var(--surface-hover)); }
+  /* Raised variant: a field that sits ON a well (list panes, split lists), where the
+     default filled tone would vanish into its background. */
+  .ui-field.ui-raised, .ui-search.ui-raised { background: var(--surface); box-shadow: var(--ring); }
+  .ui-field.ui-raised:hover, .ui-search.ui-raised:hover { background: var(--surface); box-shadow: var(--ring-strong); }
+  .ui-field:focus-within, .ui-search:focus-within { background: var(--field-bg-focus); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--focus); }
+  .ui-field > svg, .ui-search > svg { flex: none; width: 16px; height: 16px; color: var(--ink-faint); }
+  .ui-field > :is(input, select, textarea), .ui-search > input {
+    flex: 1; min-width: 0; padding: 10px 0; border: 0; outline: 0; background: transparent; color: inherit;
+    font: inherit; font-size: var(--text-sm); box-shadow: none; appearance: none;
+  }
+  .ui-field > :is(input, select, textarea):focus, .ui-search > input:focus { outline: none; box-shadow: none; }
+  .ui-field > select { cursor: pointer; padding-right: 4px; }
+  .ui-field > textarea { padding: 12px 0; resize: vertical; line-height: 1.55; }
+  .ui-field[data-multiline="true"] { align-items: flex-start; }
+  .ui-field > label, .ui-field-label { flex: none; color: var(--ink-faint); font-size: var(--text-xs); }
+  .ui-field[data-size="sm"], .ui-search[data-size="sm"] { min-height: 36px; padding: 0 11px; border-radius: 10px; }
+  .ui-field[data-size="sm"] > :is(input, select), .ui-search[data-size="sm"] > input { padding: 7px 0; font-size: var(--text-xs); }
+  .ui-field[aria-invalid="true"], .ui-field[data-invalid="true"] { box-shadow: 0 0 0 1px var(--attention), 0 0 0 4px var(--attention-soft); }
+  .ui-field-stack { display: grid; gap: 6px; min-width: 0; }
+  .ui-field-stack > span:first-child, .ui-label { color: var(--ink-soft); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+  .ui-field-help { color: var(--ink-faint); font-size: var(--text-2xs); line-height: 1.5; }
+  .ui-field-error { color: var(--attention); font-size: var(--text-2xs); }
+  .ui-select-caret { flex: none; width: 14px; height: 14px; color: var(--ink-faint); pointer-events: none; margin-left: -4px; }
+
+  /* ---- Stat tiles -------------------------------------------------------- */
+  .ui-stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; min-width: 0; }
+  .ui-stat { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 16px 18px; border-radius: 14px; background: var(--well); }
+  .ui-stat[data-tone="raised"] { background: var(--surface); box-shadow: var(--ring), var(--shadow-panel); }
+  .ui-stat[data-tone="accent"] { background: var(--accent-soft); }
+  .ui-stat[data-tone="positive"] { background: var(--positive-soft); }
+  .ui-stat[data-tone="attention"] { background: var(--attention-soft); }
+  .ui-stat-label { color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.4; }
+  .ui-stat-value { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: var(--weight-black); letter-spacing: -0.035em; line-height: 1.15; overflow-wrap: anywhere; }
+  .ui-stat[data-tone="accent"] .ui-stat-value { color: var(--accent-ink); }
+  .ui-stat[data-tone="positive"] .ui-stat-value { color: var(--positive); }
+  .ui-stat[data-tone="attention"] .ui-stat-value { color: var(--attention); }
+  .ui-stat-hint { color: var(--ink-faint); font-size: var(--text-2xs); line-height: 1.45; }
+  :is(button, a).ui-stat { cursor: pointer; border: 0; color: inherit; font: inherit; text-align: left; text-decoration: none; transition: background 140ms var(--ease-out); }
+  :is(button, a).ui-stat:hover { background: var(--surface-hover); }
+  .ui-stat[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+  /* Compact strip: value and label side by side, one short row above a list. */
+  .ui-stat-tiles[data-density="compact"] .ui-stat { grid-auto-flow: column; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 12px 16px; }
+  .ui-stat-tiles[data-density="compact"] .ui-stat-label { order: 2; }
+  .ui-stat-tiles[data-density="compact"] .ui-stat-value { order: 1; font-size: var(--text-xl); }
+  .ui-stat-tiles[data-density="compact"] .ui-stat-hint { display: none; }
+
+  /* ---- Pills ------------------------------------------------------------- */
+  .ui-pill {
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    min-height: 24px; padding: 0 9px; border: 0; border-radius: var(--radius-pill);
+    background: var(--well); color: var(--ink-soft);
+    font-size: var(--text-2xs); font-weight: var(--weight-bold); line-height: 1; white-space: nowrap;
+  }
+  .ui-pill[data-tone="positive"] { background: var(--positive-soft); color: var(--positive); }
+  .ui-pill[data-tone="info"] { background: var(--info-soft); color: var(--info); }
+  .ui-pill[data-tone="attention"] { background: var(--attention-soft); color: var(--attention); }
+  .ui-pill[data-tone="accent"] { background: var(--accent-soft); color: var(--accent-ink); }
+  .ui-pill[data-tone="ink"] { background: var(--ink); color: var(--canvas-raised); }
+  .ui-pill[data-tone="outline"] { background: transparent; box-shadow: var(--ring-strong); }
+  .ui-pill[data-size="lg"] { min-height: 30px; padding: 0 12px; font-size: var(--text-xs); }
+  .ui-pill svg { width: 12px; height: 12px; }
+  .ui-pill > .ui-dot { width: 6px; height: 6px; box-shadow: none; background: currentColor; }
+  .ui-pill-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: var(--weight-regular); letter-spacing: .02em; }
+
+  /* ---- Key / value ------------------------------------------------------- */
+  .ui-kv { display: grid; gap: 2px; margin: 0; }
+  .ui-kv > div { display: grid; grid-template-columns: minmax(96px, 30%) minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 12px; border-radius: 9px; font-size: var(--text-sm); }
+  .ui-kv > div:nth-child(odd) { background: var(--zebra); }
+  .ui-kv dt { margin: 0; color: var(--ink-faint); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+  .ui-kv dd { margin: 0; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+  .ui-kv[data-plain="true"] > div:nth-child(odd) { background: transparent; }
+
+  /* ---- Tables ------------------------------------------------------------ */
+  .ui-table-wrap { min-width: 0; overflow-x: auto; border-radius: 12px; }
+  .ui-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); }
+  .ui-table th { padding: 8px 12px; color: var(--ink-faint); font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: .06em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+  .ui-table td { padding: 11px 12px; vertical-align: top; }
+  .ui-table tbody tr:nth-child(odd) td { background: var(--zebra); }
+  .ui-table tbody tr td:first-child { border-radius: 9px 0 0 9px; }
+  .ui-table tbody tr td:last-child { border-radius: 0 9px 9px 0; }
+  .ui-table tbody tr:hover td { background: var(--tile-hover); }
+
+  /* ---- Empty state ------------------------------------------------------- */
+  .ui-empty { display: grid; justify-items: center; gap: 8px; padding: 44px 24px; border-radius: var(--workspace-panel-radius); background: var(--well); color: var(--ink-soft); text-align: center; }
+  .ui-empty[data-tone="plain"] { background: transparent; padding: 28px 16px; }
+  .ui-empty[data-tone="raised"] { background: var(--surface); box-shadow: var(--ring), var(--shadow-panel); }
+  .ui-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 15px; background: var(--surface); color: var(--ink-faint); box-shadow: var(--ring); }
+  .ui-empty[data-tone="raised"] .ui-empty-icon, .ui-empty[data-tone="plain"] .ui-empty-icon { background: var(--well); box-shadow: none; }
+  .ui-empty-icon svg { width: 20px; height: 20px; }
+  .ui-empty-title { margin: 0; color: var(--ink); font-family: inherit; font-size: var(--text-md); font-weight: var(--weight-bold); letter-spacing: 0; line-height: 1.4; }
+  .ui-empty-description { max-width: 44ch; font-size: var(--text-xs); line-height: 1.6; }
+  .ui-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+
+  /* ---- Split panes (list | detail) --------------------------------------- */
+  .ui-split { display: grid; grid-template-columns: minmax(260px, 0.38fr) minmax(0, 0.62fr); gap: 12px; min-width: 0; align-items: start; }
+  .ui-split > .ui-split-list { min-width: 0; padding: 6px; border-radius: var(--workspace-panel-radius); background: var(--well); }
+  .ui-split > .ui-split-detail { min-width: 0; }
+  @media (max-width: 900px) { .ui-split { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---- Reveal ------------------------------------------------------------ */
+  .ui-rise { animation: ui-rise 320ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 28ms); }
+  .ui-stack { display: grid; gap: 12px; min-width: 0; }
+  .ui-stack[data-gap="lg"] { gap: 20px; }
+  .ui-stack[data-gap="sm"] { gap: 8px; }
+  .ui-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .ui-inline[data-gap="sm"] { gap: 4px; }
+  .ui-inline[data-justify="between"] { justify-content: space-between; }
+  .ui-inline[data-justify="end"] { justify-content: flex-end; }
+
+  /* A quiet inline note (replaces bordered callouts). */
+  .ui-note { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--well); color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.55; }
+  .ui-note > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+  .ui-note[data-tone="attention"] { background: var(--attention-soft); color: var(--attention); }
+  .ui-note[data-tone="positive"] { background: var(--positive-soft); color: var(--positive); }
+  .ui-note[data-tone="info"] { background: var(--info-soft); color: var(--info); }
+  .ui-note[data-tone="accent"] { background: var(--accent-soft); color: var(--accent-ink); }
+
+  /* Stat value placeholder while a count is still loading: a tonal bar the width of a
+     two-digit number, so the strip reads as "coming" rather than "missing". */
+  .ui-stat-skeleton { display: inline-block; width: 1.4em; height: 0.75em; vertical-align: -0.05em; border-radius: 6px; background: linear-gradient(90deg, var(--surface-hover) 25%, var(--surface) 50%, var(--surface-hover) 75%); background-size: 200% 100%; animation: ui-shimmer 1.6s ease-in-out infinite; }
+
+  /* Switch: a tonal track with a floating knob. Works as `<button role="switch"
+     aria-checked>` or as `<label class="ui-switch"><input type="checkbox"><span/></label>`
+     (the span is the track; the native checkbox stays for semantics). */
+  .ui-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; flex: none; cursor: pointer; }
+  .ui-switch > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+  .ui-switch-track, button.ui-switch { position: relative; display: inline-block; flex: none; width: 38px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--surface-hover); transition: background 180ms var(--ease-out); }
+  .ui-switch-track::after, button.ui-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(31, 30, 29, 0.18); transition: transform 180ms var(--ease-out); }
+  .ui-switch > input:checked + .ui-switch-track, button.ui-switch[aria-checked="true"] { background: var(--accent); }
+  .ui-switch > input:checked + .ui-switch-track::after, button.ui-switch[aria-checked="true"]::after { transform: translateX(16px); }
+  .ui-switch > input:focus-visible + .ui-switch-track, button.ui-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ui-switch > input:disabled ~ *, button.ui-switch:disabled { opacity: .5; cursor: not-allowed; }
+  .ui-switch-label { color: var(--ink-soft); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+
+  @media (max-width: 640px) {
+    /* Two columns with an odd tile count: the last tile spans the row instead of dangling. */
+    .ui-stat-tiles > .ui-stat:last-child:nth-child(odd):not(:first-child) { grid-column: 1 / -1; }
+    .ui-segmented > :is(button, a) { min-height: var(--touch-control-height); }
+    .ui-panel[data-pad="md"] { padding: 16px; }
+    .ui-panel[data-pad="lg"] { padding: 20px 18px; }
+    .ui-tile { gap: 11px; padding: 12px 12px; }
+    .ui-tile[data-size="lg"] { padding: 14px; }
+    .ui-stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
+
+@keyframes ui-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ui-pulse { 0%, 100% { box-shadow: 0 0 0 3px var(--positive-soft); } 50% { box-shadow: 0 0 0 6px transparent; } }
+@keyframes ui-shimmer { 0% { background-position: -120% 0; } 100% { background-position: 220% 0; } }
+@media (prefers-reduced-motion: reduce) { .ui-rise { animation: none; } .ui-dot[data-live="true"] { animation: none; } .ui-stat-skeleton { animation: none; } .ui-switch-track, .ui-switch-track::after, button.ui-switch, button.ui-switch::after { transition: none; } }
+
+/* ---- Note actions + plain key/value alignment (manage polish, 2026-09-06) ---- */
+@layer components {
+  /* An inline action on a note (retry / undo): compact, in the note's own colour,
+     so an error never needs a second button floating below it. */
+  .ui-note > .ui-note-body { flex: 1; min-width: 0; }
+  .ui-note > .ui-note-action-slot { display: flex; align-items: center; flex: none; margin-left: auto; align-self: center; }
+  .ui-note-action { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 9px; border: 0; border-radius: 8px; background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; font: inherit; font-size: var(--text-xs); font-weight: var(--weight-bold); line-height: 1; white-space: nowrap; cursor: pointer; transition: background 140ms var(--ease-out); }
+  .ui-note-action:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+  .ui-note-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .ui-note-action:disabled { opacity: .55; cursor: wait; }
+  .ui-note-action svg { width: 13px; height: 13px; }
+  /* Plain key/value rows carry no zebra, so they drop the horizontal inset too and
+     line up with the text around them. */
+  .ui-kv[data-plain="true"] > div { padding-inline: 0; }
+  .ui-kv[data-plain="true"] { gap: 0; }
+
+  /* Section-head actions are inline (36px), never the 44px page-level control:
+     the row stays the height of its title and the button reads as secondary. */
+  .ui-section-actions > :is(.primary-button, .secondary-button, .soft-button, .ghost-button),
+  .ui-section-actions > * > :is(.primary-button, .secondary-button, .soft-button, .ghost-button) { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: var(--text-xs); }
+}
+
+/* ---- Section head on narrow screens (manage polish, 2026-09-06) ---- */
+@layer components {
+  /* When a head carries an inline hint plus a decorative glyph on the right, a
+     wrapped hint used to push the glyph onto its own line. On phones the hint
+     takes the second row and the glyph stays beside the title. */
+  @media (max-width: 640px) {
+    .ui-section-head:has(> .ui-section-hint):has(> .ui-section-actions > svg:only-child) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+    .ui-section-head:has(> .ui-section-hint):has(> .ui-section-actions > svg:only-child) > .ui-section-hint { grid-column: 1 / -1; grid-row: 2; }
+    .ui-section-head:has(> .ui-section-hint):has(> .ui-section-actions > svg:only-child) > .ui-section-actions { grid-column: -2; grid-row: 1; }
+  }
+}
+
+/* ---- Note action wraps under the copy on narrow screens ---- */
+@layer components {
+  .ui-note:has(> .ui-note-action-slot) { flex-wrap: wrap; }
+  .ui-note:has(> .ui-note-action-slot) > .ui-note-body { flex: 1 1 220px; }
+}

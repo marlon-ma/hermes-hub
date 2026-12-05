@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config_file="${HERMES_BRIDGE_CONFIG:-/home/hermes/.config/hermes-hub/runtime-worker.env}"
+worker_script="/home/hermes/.local/lib/hermes-hub/hermes_runtime_worker.py"
+lock_file="/home/hermes/.local/state/hermes-hub/runtime-worker.lock"
+
+set -a
+# shellcheck disable=SC1090
+. "$config_file"
+set +a
+
+# The pilot uses rootless Docker. User services do not reliably inherit the
+# interactive shell's Docker context, so provisioning must bind explicitly to
+# the current user's runtime socket instead of falling back to /var/run/docker.sock.
+runtime_uid="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${runtime_uid}}"
+export DOCKER_HOST="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR}/docker.sock}"
+
+if [[ -z "${HERMES_RUNTIME_TARGETS_FILE:-}" || ! -r "$HERMES_RUNTIME_TARGETS_FILE" ]]; then
+  echo "runtime_bridge_startup=failed reason=missing_runtime_targets" >&2
+  exit 1
+fi
+
+exec flock -n "$lock_file" "${PYTHON_BIN:-python3}" "$worker_script" "$@"

@@ -1,0 +1,224 @@
+name: ${PERSONAL_PROJECT}
+
+services:
+  personal:
+    image: ${HERMES_IMAGE:?HERMES_IMAGE must reference the converged patched runtime image}
+    restart: unless-stopped
+    stop_grace_period: 45s
+    pids_limit: 256
+    # 1cpu/1g wedged under real dev work (running the hermes test suite + parallel
+    # delegate children); incident 2026-08-06. Raised on the 4vCPU/8GB droplet.
+    # Keep in step with delegation.max_concurrent_children in the provisioner.
+    # 4g (2026-08-07) matches the company-brain runtime: a personal runtime is the
+    # workhorse (terminal/dev work), so it needs at least as much headroom.
+    # Parameterized 2026-08-07 (docs/CAPACITY_PLAN.md): the 4g default stays for
+    # founder/dev-tier runtimes; the provisioner passes PERSONAL_MEM_LIMIT=2g for
+    # standard employees so 50 runtimes do not commit 200G. Observed steady state
+    # is ~420MiB; the limit is burst headroom, not the working set.
+    mem_limit: ${PERSONAL_MEM_LIMIT:-4g}
+    cpus: ${PERSONAL_CPUS:-2.0}
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /run:rw,exec,nosuid,nodev,size=32m,mode=755
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    environment:
+      HERMES_UID: "10000"
+      HERMES_GID: "10000"
+      API_SERVER_HOST: "0.0.0.0"
+      # The api_server platform reads this env var as its session default
+      # model (higher priority than config.yaml model.default). deepseek-v4-
+      # flash is a personal BYO id that 400s on company-paid routes — default
+      # to the company Codex tier, override per deployment if ever needed.
+      API_SERVER_MODEL_NAME: "${HERMES_API_SERVER_MODEL_NAME:-openai-codex/gpt-5.6-terra}"
+      # Aggressive inactivity guard: a silently hung turn releases the
+      # per-profile slot after 10 minutes (env var is what Hermes actually
+      # reads; its config->env bridge does not run in this deployment).
+      HERMES_AGENT_TIMEOUT: "600"
+      HERMES_AGENT_TIMEOUT_WARNING: "300"
+    env_file:
+      - ${HERMES_RUNTIME_ROOT}/secrets/${EMPLOYEE_SLUG}-personal.env
+    command: ["gateway", "run"]
+    ports:
+      - "127.0.0.1:${PERSONAL_PORT}:8642"
+      # A2A inbound (upstream plugins/platforms/a2a) listens on 9900 inside the
+      # container; the Hub fronts it at /api/a2a/<agent>. Unset → an ephemeral
+      # host port, i.e. unreachable until ensure-a2a.py assigns one.
+      - "127.0.0.1:${PERSONAL_A2A_PORT:-0}:9900"
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/data/${EMPLOYEE_SLUG}-personal:/opt/data
+    networks:
+      - personal-runtime
+      - model-gateway
+    labels:
+      com.hawala.hermes.runtime-id: "${PERSONAL_RUNTIME_ID}"
+      com.hawala.hermes.workspace-kind: personal
+      com.hawala.hermes.employee-slug: "${EMPLOYEE_SLUG}"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS -H 'Authorization: Bearer '$${API_SERVER_KEY} http://127.0.0.1:8642/p/default/health/detailed >/dev/null",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  personal-tool-gateway:
+    image: ${HERMES_IMAGE:?HERMES_IMAGE must reference the converged patched runtime image}
+    user: "0:0"
+    restart: unless-stopped
+    pids_limit: 64
+    # Right-sized 2026-08-07 (docs/CAPACITY_PLAN.md): observed steady state is
+    # 21-66MiB per sidecar; 128m keeps ~2x headroom and halves the per-employee
+    # memory commit. Override with PERSONAL_SIDECAR_MEM_LIMIT if a sidecar OOMs.
+    mem_limit: ${PERSONAL_SIDECAR_MEM_LIMIT:-128m}
+    cpus: 0.5
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["python"]
+    command: ["/opt/data/.hub/personal_tool_gateway.py"]
+    environment:
+      HERMES_HOME: /opt/data
+      HERMES_TOOL_GATEWAY_HOST: 0.0.0.0
+      HERMES_TOOL_GATEWAY_PORT: "8788"
+      # Per-runtime bearer (H1). The provisioner reads the value minted for the
+      # Agent side back out of the runtime secret file and hands it to compose via
+      # the --env-file, so server and client share one token. Empty only for a
+      # runtime provisioned before this change; the sidecar then fails closed
+      # (main() refuses to bind below 32 chars), so re-provision before deploy.
+      HERMES_TOOL_GATEWAY_TOKEN: "${HERMES_TOOL_GATEWAY_TOKEN:-}"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/data/${EMPLOYEE_SLUG}-personal:/opt/data
+      - ${HERMES_RUNTIME_ROOT}/tool-gateway/google-venv:/opt/google-venv:ro
+    networks:
+      personal-runtime:
+        aliases:
+          - personal-tool-gateway
+    labels:
+      com.hawala.hermes.component: personal-tool-gateway
+      com.hawala.hermes.employee-slug: "${EMPLOYEE_SLUG}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8788/healthz', timeout=3).read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # Lets Hermes register the Agents it builds back into the Hub. The Supabase
+  # registrar credential lives here and nowhere else — the runtime container
+  # above is read-only and credential-free, and reaches this service only over
+  # the internal personal-runtime network.
+  #
+  # The env_file is optional (needs Compose >= 2.24) so a host that has not been
+  # issued a registrar account yet still starts its runtime; this sidecar then
+  # exits with a clear message instead of blocking the whole project.
+  personal-agent-registry:
+    image: ${HERMES_IMAGE:?HERMES_IMAGE must reference the converged patched runtime image}
+    user: "0:0"
+    restart: unless-stopped
+    pids_limit: 64
+    # Right-sized 2026-08-07 (docs/CAPACITY_PLAN.md): observed steady state is
+    # 21-66MiB per sidecar; 128m keeps ~2x headroom and halves the per-employee
+    # memory commit. Override with PERSONAL_SIDECAR_MEM_LIMIT if a sidecar OOMs.
+    mem_limit: ${PERSONAL_SIDECAR_MEM_LIMIT:-128m}
+    cpus: 0.5
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["python"]
+    command: ["/opt/registry/agent_registry_mcp.py"]
+    env_file:
+      - path: ${HERMES_RUNTIME_ROOT}/secrets/${EMPLOYEE_SLUG}-agent-registry.env
+        required: false
+    environment:
+      HERMES_HOME: /opt/data
+      HERMES_AGENT_REGISTRY_HOST: 0.0.0.0
+      HERMES_AGENT_REGISTRY_PORT: "8791"
+      HERMES_AGENT_REGISTRY_RUNTIME_ID: "${PERSONAL_RUNTIME_ID}"
+      HERMES_BROWSER_CONTEXT_KEY_FILE: /run/hermes-browser-context/context.json
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    volumes:
+      # The Agent owns /opt/data and can rename its children. Broker executable
+      # code must therefore come from host-controlled, read-only mounts.
+      - ${HERMES_WORKER_ROOT:-/home/hermes/.local/lib/hermes-hub}/agent_registry_mcp.py:/opt/registry/agent_registry_mcp.py:ro
+      - ${HERMES_WORKER_ROOT:-/home/hermes/.local/lib/hermes-hub}/browser_context.py:/opt/registry/browser_context.py:ro
+      - ${HERMES_RUNTIME_ROOT}/data/${EMPLOYEE_SLUG}-personal:/opt/data
+      # Directory mount makes atomic key rotation visible without mounting any
+      # other runtime's key. The personal container never receives this mount.
+      - ${HERMES_RUNTIME_ROOT}/secrets/browser-context/${PERSONAL_RUNTIME_ID}:/run/hermes-browser-context:ro
+    networks:
+      personal-runtime:
+        aliases:
+          - agent-registry
+    labels:
+      com.hawala.hermes.component: personal-agent-registry
+      com.hawala.hermes.employee-slug: "${EMPLOYEE_SLUG}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8791/healthz', timeout=3).read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+networks:
+  personal-runtime: {}
+  # Per-employee segment to reach the model gateway.
+  #
+  # Previously every personal runtime joined the SHARED external bridge
+  # "hermes-company-model-gateway-net". That made every employee's container
+  # L3-reachable from every other employee's container on that one bridge, with
+  # only the per-runtime API_SERVER_KEY bearer standing between them (HIGH H3).
+  #
+  # Docker's "enable_icc: false" cannot fix this: it is all-or-nothing per
+  # bridge, so disabling inter-container comms on the gateway bridge would ALSO
+  # cut runtime -> model-gateway and break inference. Instead each employee gets
+  # their OWN external bridge to the gateway, so no two personal runtimes ever
+  # share a network segment. The single model-gateway container is multi-homed
+  # onto each of these per-employee bridges by the provisioner (it is a separate
+  # compose project, so it cannot be attached from this file) and keeps its
+  # "model-gateway" DNS alias on each, so inference keeps working while
+  # runtime<->runtime reachability is closed.
+  #
+  # external: true is deliberate — it fails closed. If the provisioner has not
+  # created hermes-personal-${EMPLOYEE_SLUG}-gateway-net (and connected the
+  # gateway to it), `compose up` errors loudly instead of silently landing the
+  # runtime on a bridge the gateway is not on. See the host provisioning step in
+  # the task's hostValidationNeeded / the provisioner runbook.
+  model-gateway:
+    external: true
+    name: hermes-personal-${EMPLOYEE_SLUG}-gateway-net

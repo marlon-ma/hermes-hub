@@ -1,0 +1,33 @@
+# Migration 42 follow-through: the ten first-draft tables are dropped —
+# nine of them in hermes-hub/supabase/migrations/20260807235000_retire_first_draft_agent_model.sql,
+# and "tasks" separately (deliberately deferred until after the Hub deploy
+# that stops reading it — see S9 in the 20260807 integration review) in
+# hermes-hub/supabase/migrations/20260807236000_drop_legacy_tasks_table.sql.
+# This check keeps the debris from regrowing: no TypeScript code may query a
+# dropped table again. Scoped to Supabase query syntax (.from("x") / .from('x'))
+# so prose, comments and UI copy ("agents", "tasks") never false-positive.
+#
+# runtime-worker/hermes_runtime_worker.py still names runtime_connection_jobs /
+# company_integration_jobs in its 404-tolerant legacy claim paths; the file is
+# frozen (notify cluster owns it) — the python side joins this check when those
+# claim loops are deleted.
+name: schema-hygiene
+on:
+  push:
+  pull_request:
+
+jobs:
+  dropped-tables:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: dropped tables must not be queried from TypeScript
+        run: |
+          set -euo pipefail
+          tables='agents|agent_delegations|tasks|agent_runs|tool_connections|runtime_job_events|runtime_connection_jobs|company_integration_jobs|agent_workspace_sessions|agent_workspace_artifacts'
+          pattern="\\.from\\((\"(${tables})\"|'(${tables})')\\)"
+          if grep -rnE "$pattern" hermes-hub/app hermes-hub/lib hermes-hub/components 2>/dev/null; then
+            echo "::error::A dropped first-draft table is queried above — see migration 20260807235000 for where each concept went."
+            exit 1
+          fi
+          echo "clean: no dropped-table queries in TS."

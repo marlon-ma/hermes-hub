@@ -1,0 +1,4 @@
+/* /system/architecture page shell. The viewer's own rules (TOC, body,
+   markdown prose, pager, mermaid) live in app/styles/areas/system.css so the
+   same look is reachable from any route that renders the doc. */
+.page { min-width: 0; }

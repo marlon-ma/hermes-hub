@@ -1,0 +1,25 @@
+[Unit]
+Description=Hermes Hub side-by-side test
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes/hermes-hub-test/current
+EnvironmentFile=/home/hermes/.config/hermes-hub/hub-test.env
+Environment=NODE_ENV=production
+ExecStart=/home/hermes/.hermes/node/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3001
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ProtectSystem=full
+ReadWritePaths=/home/hermes/hermes-hub-test/current/.next/cache /home/hermes/runtimes/uploads
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

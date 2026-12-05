@@ -1,0 +1,326 @@
+/* system — area-specific rules migrated off pages.css during the 2026-09-06 tonal redesign.
+   Covers /system/architecture, /office (embedded frame + unavailable state),
+   /login, shared projects (/projects/<id> and the Office pool grid), the
+   My Saad onboarding wizard + provisioning states, and the (hub) error
+   boundary. No 1px dividers here: rows separate by tone and padding (see ui.css). */
+@layer components {
+  /* ---- System architecture viewer — sticky subsystem TOC + markdown body ---- */
+  .arch-doc { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; min-width: 0; }
+  .arch-doc-toc { position: sticky; top: 16px; display: grid; gap: 6px; max-height: calc(100vh - 40px); overflow: auto; padding: 8px; scrollbar-width: thin; }
+  .arch-doc-toc-label { padding: 8px 12px 4px; }
+  .arch-doc-toc .ui-tile { min-height: 40px; color: var(--ink-soft); }
+  .arch-doc-toc .ui-tile .ui-tile-title { font-size: var(--text-xs); font-weight: var(--weight-bold); line-height: 1.4; }
+  .arch-doc-toc .ui-tile[aria-current="true"] { color: var(--accent-ink); }
+  .arch-doc-body { min-width: 0; }
+  .arch-doc-section { scroll-margin-top: 88px; }
+  .arch-doc-section + .arch-doc-section { margin-top: 44px; }
+  .arch-doc-section-head { margin-bottom: 16px; }
+  .arch-doc-markdown { font-size: var(--text-md); line-height: 1.7; color: var(--ink); overflow-wrap: anywhere; }
+  .arch-doc-table-scroll { max-width: 100%; overflow-x: auto; }
+  .arch-doc-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .arch-doc-markdown > :first-child { margin-top: 0; }
+  .arch-doc-markdown h3 { font-size: var(--text-lg); margin: 24px 0 10px; }
+  .arch-doc-markdown h4 { font-size: var(--text-md); margin: 18px 0 8px; }
+  .arch-doc-markdown p { margin: 10px 0; }
+  .arch-doc-markdown ul, .arch-doc-markdown ol { margin: 10px 0; padding-left: 22px; }
+  .arch-doc-markdown li { margin: 4px 0; }
+  .arch-doc-markdown table { margin: 14px 0; }
+  .arch-doc-markdown th { text-transform: none; letter-spacing: 0; font-size: var(--text-xs); color: var(--ink-soft); }
+  .arch-doc-markdown code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; background: var(--well); padding: 1px 5px; border-radius: 5px; }
+  .arch-doc-markdown pre { background: var(--well); border: 0; border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
+  .arch-doc-markdown pre code { background: transparent; padding: 0; }
+  .arch-doc-markdown blockquote { margin: 14px 0; padding: 12px 16px; border: 0; background: var(--accent-soft); border-radius: 12px; color: var(--ink-soft); }
+  /* Prose <hr> stays — it is the author's separator inside the markdown, not chrome. */
+  .arch-doc-markdown hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+  .mermaid-block { margin: 16px 0; overflow-x: auto; padding: 16px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--ring), var(--shadow-panel); }
+  .mermaid-block svg { max-width: none; }
+  .mermaid-click-target { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: zoom-in; }
+  .mermaid-click-target:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .mermaid-open-hint { display: block; margin-top: 8px; font-size: var(--text-2xs); color: var(--ink-faint); }
+  .mermaid-error { color: var(--attention); font-size: var(--text-xs); white-space: pre-wrap; }
+  .arch-doc-pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; }
+  .arch-doc-pager-link { display: inline-flex; align-items: center; gap: 8px; max-width: 46%; min-height: var(--control-height); padding: 10px 14px; border: 0; border-radius: 12px; background: var(--well); color: var(--ink); text-decoration: none; font-size: var(--text-sm); font-weight: var(--weight-bold); transition: background 140ms var(--ease-out), color 140ms var(--ease-out); }
+  .arch-doc-pager-link:hover { background: var(--accent-soft); color: var(--accent-ink); }
+  .arch-doc-pager-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .arch-doc-pager-link span { display: grid; gap: 1px; min-width: 0; }
+  .arch-doc-pager-link .small { font-size: var(--text-2xs); font-weight: var(--weight-regular); }
+  @media (max-width: 900px) {
+    .arch-doc { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .arch-doc-toc { position: static; max-height: 240px; }
+    .arch-doc-body[data-pad="lg"] { padding: 20px 18px; }
+    .arch-doc-table-scroll table { min-width: 600px; }
+  }
+
+  /* ---- Office (embedded 3D office iframe) ---- */
+  .office-embed { display: flex; min-height: calc(100vh - 148px); }
+  .office-embed-frame { flex: 1; width: 100%; min-height: calc(100vh - 148px); border: 0; border-radius: var(--radius-lg); background: var(--canvas-raised); box-shadow: var(--ring); }
+
+  /* ---- Office chat pane (office-chat-pane.tsx): the hub's composer docked
+     beside the 3D stage. Tonal bands, no rules: head and history strip sit on
+     the well, the transcript on the solid surface. ---- */
+  .office-chat-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-solid); color: var(--ink); }
+  .office-chat-pane-head { display: flex; flex: none; align-items: center; gap: 10px; min-height: 56px; padding: 10px 12px 10px 14px; background: var(--well); }
+  .office-chat-pane-identity { display: grid; flex: 1 1 auto; min-width: 0; gap: 1px; }
+  .office-chat-pane-identity strong { overflow: hidden; font-size: var(--text-sm); font-weight: var(--weight-bold); text-overflow: ellipsis; white-space: nowrap; }
+  .office-chat-pane-identity span { overflow: hidden; color: var(--ink-faint); font-size: var(--text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+  .office-chat-pane-status { flex: none; }
+  .office-chat-pane-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+  .office-chat-pane-actions .icon-button { background: transparent; }
+  .office-chat-pane-actions .icon-button:hover { background: var(--tile-hover); }
+  .office-chat-pane .agent-chat-history { flex: none; padding: 8px 10px 0; }
+  .office-chat-pane-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+  .office-chat-pane-body .hermes-chat-full { padding-inline: 12px; }
+  .office-chat-pane-body .chat-empty-state { padding: 28px 16px; }
+  .office-chat-pane-body .chat-empty-state h2 { font-size: var(--text-xl); }
+  .office-chat-pane-body .chat-empty-state .saad-mascot { width: 44px; height: 44px; margin-bottom: 12px; }
+  .office-chat-pane-body .suggestion-chips { gap: 6px; margin-top: 14px; }
+  .office-chat-pane-body .suggestion-chip { min-height: 48px; padding: 8px 10px; font-size: var(--text-2xs); }
+  .office-chat-pane-error { display: grid; flex: 1; justify-items: center; align-content: center; gap: 10px; padding: 32px 20px; color: var(--ink-soft); font-size: var(--text-sm); text-align: center; }
+  .office-chat-pane-error svg { color: var(--ink-faint); }
+  .office-chat-pane-error p { margin: 0; max-width: 32ch; }
+  /* The toolbar's Chat button reads pressed while the pane is open. */
+  .office-embed .soft-button[data-active="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+
+  /* ---- Route-group error boundary (app/(hub)/error.tsx): keeps the Hub chrome ---- */
+  .hub-error-panel { max-width: 720px; color: var(--ink); }
+  .hub-error-panel .ui-empty { padding: 36px 24px; }
+  .hub-error-panel .ui-empty-icon { color: var(--attention); background: var(--attention-soft); box-shadow: none; }
+  .hub-error-panel .page-title { margin: 0; font-size: var(--text-2xl); }
+  .hub-error-panel .page-description { max-width: 48ch; margin-top: 4px; font-size: var(--text-sm); }
+  .hub-error-panel .page-description code { padding: 1px 5px; border-radius: 6px; background: var(--well); font-size: var(--text-2xs); }
+  .hub-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+
+  /* ---- Login ---- */
+  .login-shell { position: relative; z-index: 1; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .login-card { width: min(440px, 100%); padding: 32px; text-align: center; }
+  .login-card .saad-mascot { margin: -14px auto 2px; }
+  .login-title { font-family: var(--font-display); font-size: 36px; font-weight: var(--weight-bold); letter-spacing: -0.03em; }
+  .login-description { max-width: 330px; margin: 12px auto 24px; color: var(--ink-soft); }
+  .login-form { display: grid; gap: 10px; text-align: left; }
+  .login-form .ui-note { text-align: left; }
+  .login-form .ui-note a { color: inherit; font-weight: var(--weight-bold); text-decoration: underline; }
+  /* "or" between Google and email: whitespace + a quiet label, no rule. */
+  .login-divider { display: grid; place-items: center; margin: 6px 0; color: var(--ink-faint); font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: 0.08em; text-transform: uppercase; }
+  .login-mode-toggle { margin: 2px 0 4px; }
+  .login-allowlist { display: grid; gap: 9px; }
+  .login-allowlist p { margin: 0 0 2px; }
+  .login-link-button { justify-self: center; margin-top: 2px; padding: 4px 6px; border: 0; background: transparent; color: var(--ink-soft); font: inherit; font-size: var(--text-xs); text-decoration: underline; cursor: pointer; }
+  .login-link-button:disabled { cursor: default; opacity: 0.6; }
+  .login-callback-error { text-align: left; }
+  .full { width: 100%; }
+
+  /* ---- Shared projects — the company-wide pool in Office, and the read-only
+     transcript view used by both Office and the My Saad chat list ---- */
+  .shared-project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 12px; }
+  .shared-project-card { display: grid; align-content: start; gap: 6px; color: var(--ink); text-decoration: none; }
+  .shared-project-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .shared-project-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--well); color: var(--accent-deep); }
+  .shared-project-card > strong { font-size: var(--text-md); line-height: 1.35; }
+  .shared-project-card > small { display: flex; align-items: center; gap: 5px; color: var(--ink-soft); font-size: var(--text-2xs); }
+  .shared-project-meta { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .project-back { justify-self: start; margin-bottom: 14px; }
+  .shared-project-view { display: grid; gap: 18px; }
+  /* The shared transcript opens inside the full-bleed chat workspace, which is
+     overflow-hidden and height-bound — without this the transcript is clipped
+     and cannot scroll. Flex-fill the workspace and scroll here instead. */
+  .chat-workspace > .shared-project-view {
+    flex: 1; min-height: 0; overflow-y: auto; align-content: start;
+    padding: 18px clamp(16px, 3vw, 40px) 28px; overscroll-behavior: contain;
+  }
+  .shared-project-byline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .shared-project-transcript { display: flex; flex-direction: column; gap: 22px; max-width: 760px; padding: clamp(16px, 2vw, 24px); }
+  .shared-project-loading { display: flex; align-items: center; gap: 8px; color: var(--ink-faint); font-size: var(--text-xs); }
+  .shared-project-foot { max-width: 760px; }
+
+  /* ---- My Saad onboarding ---- */
+  .my-saad-setup-page { width: min(960px, 100%); margin: 0 auto; }
+  .my-saad-setup { padding: clamp(22px, 4vw, 38px); }
+
+  /* Wizard progress: a deliberate stepper, kept — but tonal. Each step owns a
+     label and a segment of track (well tone); the active segment fills with
+     the accent, completed ones with the positive tone. Completed steps stay
+     clickable. */
+  .setup-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; margin-bottom: 32px; }
+  .setup-progress > button { display: grid; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+  .setup-progress > button:disabled { cursor: default; }
+  .setup-progress > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .setup-progress-name { display: flex; align-items: center; gap: 9px; color: var(--ink-faint); font-size: var(--text-sm); font-weight: var(--weight-bold); letter-spacing: -0.01em; transition: color 180ms var(--ease-out); }
+  .setup-progress-name > em { width: 22px; height: 22px; display: grid; flex: none; place-items: center; border-radius: 7px; background: var(--well); color: var(--ink-faint); font-size: var(--text-2xs); font-style: normal; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; transition: background 180ms var(--ease-out), color 180ms var(--ease-out); }
+  .setup-progress > button small { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .setup-progress-bar { height: 4px; border-radius: 4px; background: var(--well); transition: background 280ms var(--ease-out); }
+  .setup-progress > button[data-state="active"] .setup-progress-name { color: var(--ink); }
+  .setup-progress > button[data-state="active"] .setup-progress-name > em { background: var(--accent); color: var(--button-primary-ink); }
+  .setup-progress > button[data-state="active"] .setup-progress-bar { background: var(--accent); }
+  .setup-progress > button[data-state="done"] .setup-progress-name { color: var(--ink-soft); }
+  .setup-progress > button[data-state="done"] .setup-progress-name > em { background: var(--positive-soft); color: var(--positive); }
+  .setup-progress > button[data-state="done"] .setup-progress-bar { background: color-mix(in srgb, var(--positive) 55%, var(--well)); }
+  .setup-progress > button[data-state="done"]:hover .setup-progress-name { color: var(--ink); }
+  .setup-progress + .setup-section-heading { margin-top: 0; }
+
+  .setup-section-heading { display: flex; align-items: flex-start; gap: 13px; margin-bottom: 15px; }
+  .setup-section-heading:not(:first-child) { margin-top: 34px; }
+  .setup-section-heading > span { width: 30px; height: 30px; display: grid; flex: none; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); }
+  .setup-section-heading > div { display: grid; gap: 2px; }
+  .setup-section-heading strong { font-size: var(--text-md); }
+  .setup-section-heading small { color: var(--ink-faint); font-size: var(--text-2xs); }
+
+  /* Step 01 — starting point. Two raised tiles; the chosen one takes the
+     selected tone plus the 2px aria-pressed ring. */
+  .setup-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .setup-choice-grid > button { position: relative; min-height: 168px; display: grid; align-content: start; gap: 8px; padding: 20px; border: 0; border-radius: 20px; background: var(--well); color: var(--ink); cursor: pointer; text-align: left; font: inherit; transition: transform 180ms var(--ease-out), background 180ms var(--ease-out), box-shadow 180ms var(--ease-out); }
+  .setup-choice-grid > button:hover { background: var(--surface); box-shadow: var(--ring-strong), var(--shadow-float); transform: translateY(-1px); }
+  .setup-choice-grid > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .setup-choice-grid > button[aria-pressed="true"] { background: var(--tile-selected); box-shadow: inset 0 0 0 2px var(--accent); }
+  .setup-choice-grid strong { font-size: 15px; }
+  .setup-choice-grid small { max-width: 330px; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.55; }
+  .setup-choice-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 13px; background: var(--surface); color: var(--accent-deep); box-shadow: var(--ring); }
+  .setup-choice-grid > button[aria-pressed="true"] .setup-choice-icon { background: var(--accent); color: var(--button-primary-ink); box-shadow: none; }
+  .setup-choice-check { position: absolute; top: 16px; right: 16px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--button-primary-ink); }
+  .setup-choice-check:empty { display: none; }
+  .setup-fields { display: grid; gap: 14px; }
+  .setup-fields .ui-field > textarea { min-height: 110px; }
+
+  /* Step 02 — tool picker. Grouped by provider because one Google
+     authorization covers Gmail, Calendar, and Drive together. Provider =
+     well; services = tiles inside it. */
+  .setup-tool-list { display: grid; gap: 12px; }
+  .setup-tool-provider { padding: 16px; border: 0; border-radius: 20px; background: var(--well); transition: background 180ms var(--ease-out); }
+  .setup-tool-provider[data-active="true"] { background: var(--tile-selected); }
+  .setup-tool-provider-head { display: flex; align-items: center; gap: 13px; margin-bottom: 14px; }
+  .setup-tool-provider-head > div:not(.connector-logo) { display: grid; gap: 3px; min-width: 0; flex: 1; }
+  .setup-tool-provider-head strong { font-size: var(--text-md); }
+  .setup-tool-provider-head small { color: var(--ink-soft); font-size: var(--text-2xs); line-height: 1.5; }
+  .setup-tool-count { flex: none; align-self: flex-start; }
+  .setup-tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; }
+  .setup-tool-grid > button { position: relative; display: grid; align-content: start; gap: 4px; padding: 13px 40px 13px 14px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; font: inherit; box-shadow: var(--ring); transition: transform 160ms var(--ease-out), background 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+  .setup-tool-grid > button:hover { transform: translateY(-1px); box-shadow: var(--ring-strong), var(--shadow-panel); }
+  .setup-tool-grid > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .setup-tool-grid > button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+  .setup-tool-grid strong { font-size: var(--text-sm); }
+  .setup-tool-grid small { color: var(--ink-soft); font-size: var(--text-2xs); line-height: 1.45; }
+  .setup-tool-check { position: absolute; top: 12px; right: 12px; width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-hover); color: transparent; transition: background 160ms var(--ease-out), color 160ms var(--ease-out); }
+  .setup-tool-grid > button[aria-pressed="true"] .setup-tool-check, .setup-tool-provider-single[aria-pressed="true"] .setup-tool-check { background: var(--accent); color: var(--button-primary-ink); }
+
+  /* Slack: one service that shares the provider's name, so the whole card is
+     the toggle rather than nesting a same-named row inside it. */
+  .setup-tool-provider-single { position: relative; display: flex; align-items: center; gap: 13px; width: 100%; padding: 16px 48px 16px 16px; color: var(--ink); cursor: pointer; font: inherit; text-align: left; }
+  .setup-tool-provider-single:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .setup-tool-provider-single > div:last-of-type { display: grid; gap: 3px; min-width: 0; }
+  .setup-tool-provider-single strong { font-size: var(--text-md); }
+  .setup-tool-provider-single small { color: var(--ink-soft); font-size: var(--text-2xs); line-height: 1.5; }
+  .setup-tool-scope { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .setup-tool-provider-single .setup-tool-check { top: 50%; right: 16px; transform: translateY(-50%); }
+  .setup-boundary { margin-top: 22px; }
+  .setup-boundary strong { display: block; color: var(--ink); font-size: var(--text-xs); }
+  .setup-boundary small { display: block; color: var(--ink-soft); font-size: var(--text-2xs); line-height: 1.5; }
+
+  /* Step 03 — review. Key/value rows on zebra tone; "what happens next" is a
+     numbered list with accent counters. */
+  .setup-review .ui-kv dd { font-weight: var(--weight-bold); }
+  .setup-review-next { display: grid; gap: 10px; margin-top: 22px; padding: 2px 4px; }
+  .setup-review-next > strong { color: var(--ink-soft); font-size: var(--text-xs); font-weight: var(--weight-black); }
+  .setup-review-next ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .setup-review-next li { display: flex; align-items: flex-start; gap: 10px; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.55; }
+  .setup-review-next li em { width: 20px; height: 20px; display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-2xs); font-style: normal; font-weight: var(--weight-black); }
+
+  .setup-actions { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; }
+  .setup-actions p { flex: 1; color: var(--attention); font-size: var(--text-2xs); }
+  .setup-actions .primary-button { min-width: 168px; }
+  .setup-actions .ghost-button { flex: none; }
+
+  /* Provisioning — the tools the user asked for, waiting on a ready runtime. */
+  .my-saad-provisioning { display: grid; justify-items: center; max-width: 720px; margin: 60px auto 0; padding: clamp(32px, 7vw, 64px); text-align: center; }
+  .my-saad-provisioning .saad-mascot { margin-bottom: 6px; }
+  .my-saad-provisioning .page-header { justify-content: center; text-align: center; }
+  .my-saad-provisioning h1 { max-width: 620px; font-size: clamp(38px, 6vw, 58px); }
+  .my-saad-provisioning p { font-size: var(--text-sm); }
+  .provisioning-steps { width: min(460px, 100%); margin: 28px 0 20px; text-align: left; }
+  .provisioning-steps .ui-tile-leading { width: 22px; height: 22px; }
+  .provisioning-steps .ui-tile-title { font-size: var(--text-sm); }
+  .provisioning-steps .ui-tile[data-complete="true"] { color: var(--positive); }
+  .provisioning-queued { width: min(460px, 100%); margin: 0 0 20px; text-align: left; }
+  .provisioning-queued strong { font-size: var(--text-xs); }
+  .provisioning-queued ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0; padding: 0; list-style: none; }
+  .provisioning-queued small { display: block; color: var(--ink-faint); font-size: var(--text-2xs); line-height: 1.5; }
+  .provisioning-failure { width: min(460px, 100%); margin: 0 0 18px; text-align: left; }
+  .provisioning-failure strong { display: block; font-size: var(--text-xs); }
+  .provisioning-failure code { display: block; overflow-x: auto; margin: 9px 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-soft); font-size: var(--text-2xs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .provisioning-failure small { display: block; color: var(--ink-soft); font-size: var(--text-2xs); line-height: 1.5; }
+  .my-saad-provisioning > small { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .my-saad-provisioning > .secondary-button, .my-saad-provisioning > .soft-button { margin-top: 12px; }
+
+  @media (max-width: 720px) {
+    .setup-progress { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .setup-progress > button { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    /* Stacked steps: only the current step explains itself; the others stay one line each. */
+    .setup-progress > button:not([data-state="active"]) small { display: none; }
+    .setup-choice-grid { grid-template-columns: minmax(0, 1fr); }
+    .setup-choice-grid > button { min-height: 0; }
+    .setup-actions { flex-wrap: wrap; }
+  }
+
+  /* ---- Polish pass (2026-09-06) ---------------------------------------- */
+  /* Office while closed: tabs hug their content instead of stretching a well across the page. */
+  .office-closed-tabs { justify-self: start; }
+  .office-closed { align-content: center; }
+  .office-closed .ui-empty-description { max-width: 36ch; }
+
+  /* Error boundary sits centred in the page area. */
+  .hub-error-panel { margin: 24px auto 0; }
+
+  /* Loading skeleton mirrors the real page header (eyebrow · title · description) and tile rows. */
+  .hub-loading .hub-loading-eyebrow { width: 96px; height: 11px; margin-bottom: 14px; border-radius: 4px; }
+  .hub-loading .hub-loading-title { width: 30%; max-width: 320px; height: 38px; margin-bottom: 14px; border-radius: 8px; }
+  .hub-loading .hub-loading-description { width: 48%; max-width: 480px; height: 13px; }
+  .hub-loading .hub-loading-toolbar { width: 320px; max-width: 100%; height: 48px; margin-block: 26px 20px; border-radius: 12px; opacity: 1; }
+  .hub-loading .hub-loading-rows { display: grid; gap: 4px; padding: 6px; border-radius: calc(var(--tile-radius) + 6px); background: var(--well); }
+  .hub-loading .hub-loading-skeleton .hub-loading-row { margin: 0; padding: 14px 16px; background: var(--surface); box-shadow: var(--ring); }
+  .hub-loading .hub-loading-row span:first-child { border-radius: 8px; }
+
+  /* My Saad: provider logo chip keeps its size even when connectors.css is not on the page. */
+  .setup-tool-provider-head > .connector-logo, .setup-tool-provider-single > .connector-logo { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; background: #ffffff; box-shadow: var(--ring-strong), 0 1px 2px rgba(31, 30, 29, 0.05); }
+  .setup-tool-provider-head > .connector-logo svg, .setup-tool-provider-single > .connector-logo svg { display: block; }
+  /* Provisioning: one action row, primary first when there is something to retry. */
+  .provisioning-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+  .provisioning-message { margin: 10px 0 0; color: var(--attention); font-size: var(--text-2xs); }
+  .my-saad-provisioning > .provisioning-actions .primary-button { min-width: 150px; }
+
+  /* Shared project page: header, transcript, actions and note share one reading column. */
+  .page > .shared-project-view[data-standalone="true"] { max-width: 860px; }
+  .shared-project-view[data-standalone="true"] .shared-project-transcript { max-width: none; }
+  .shared-project-view[data-standalone="true"] .shared-project-foot { max-width: none; }
+  .shared-project-actions { flex-wrap: wrap; row-gap: 8px; }
+
+  /* Skills: toolbar counts, install row, and the inline review confirmation. */
+  .skills-toolbar { align-items: center; }
+  .skills-count { flex: none; color: var(--ink-soft); font-size: var(--text-xs); font-weight: var(--weight-bold); white-space: nowrap; }
+  .skills-sync { flex: 1 1 100%; padding: 0 4px; line-height: 1.5; }
+  @media (min-width: 900px) { .skills-sync { flex: 0 1 auto; margin-left: auto; text-align: right; } }
+  .skills-group { display: grid; gap: 0; }
+  .skills-install-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin-top: 4px; }
+  /* Live Skills Hub results: trust + source pills lead the Install button. */
+  .skills-hub-actions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+  .skills-hub-id { display: inline-block; margin-top: 2px; padding: 1px 5px; border-radius: 6px; background: var(--well); color: var(--ink-faint); font-size: var(--text-2xs); overflow-wrap: anywhere; }
+  .skills-hub-status { display: inline-flex; align-items: center; gap: 6px; padding: 8px 2px; }
+  .skills-install-field { flex: 1 1 260px; }
+  .skills-install-review { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-height); color: var(--ink-soft); font-size: var(--text-xs); font-weight: var(--weight-bold); white-space: nowrap; }
+  .skills-install-review input { margin: 0; }
+  .skills-install-help { margin: 10px 0 0; padding: 0 2px; }
+  .skill-row .ui-tile-meta { gap: 6px 8px; }
+  .skill-row .ui-tile-trailing .soft-button { min-height: 36px; padding: 0 12px; font-size: var(--text-xs); }
+  .skill-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; flex: 1 1 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-xs); }
+  .skill-review > svg { flex: none; }
+  .skill-review .soft-button, .skill-review .ghost-button { min-height: 32px; padding: 0 10px; font-size: var(--text-xs); }
+
+  /* Architecture: the reader column stays measured; diagram blocks show their state. */
+  .arch-doc-markdown > :is(p, ul, ol, blockquote) { max-width: 78ch; }
+  .arch-doc-section-head .ui-section-title { text-wrap: balance; }
+  .mermaid-block[data-state="loading"] { min-height: 72px; display: grid; align-items: center; background: var(--well); box-shadow: none; }
+  .mermaid-block[data-state="loading"] .mermaid-click-target { cursor: default; }
+  .mermaid-block[data-state="loading"] .mermaid-open-hint { margin: 0; text-align: center; }
+  .mermaid-block[data-state="error"] { background: var(--well); box-shadow: none; }
+  .mermaid-block[data-state="ready"] .mermaid-click-target > div { display: grid; justify-items: center; }
+  /* react-markdown wraps a fenced block in <pre>; a diagram is its own card, so the pre must not add a second frame. */
+  .arch-doc-markdown pre:has(> .mermaid-block) { padding: 0; background: transparent; overflow: visible; }
+  .mermaid-open-hint { font-family: var(--font-sans); }
+}

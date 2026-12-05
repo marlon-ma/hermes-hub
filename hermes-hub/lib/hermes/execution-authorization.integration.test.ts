@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+const uuid=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
+test("claimed execution rechecks the stored requester, restores worker identity and rejects revoked profiles or another claimant",async()=>{
+ const db=new PGlite();
+ try {
+ await db.exec(`create role anon;create role authenticated;create schema auth;create schema private;
+ create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ create table runtime_agent_task_ops(id uuid,runtime_id uuid,requested_by uuid,claimed_by uuid,status text,lease_expires_at timestamptz,op text default 'create',swarm_spec jsonb);
+ create table agent_installations(id uuid default gen_random_uuid(),runtime_id uuid,profile text,status text,organization_id uuid default '${uuid(30)}',owner_user_id uuid default '${uuid(3)}',agent_definition_id uuid default '${uuid(31)}');
+ create table runtime_instances(id uuid,organization_id uuid,workspace_mode text,user_id uuid);
+ insert into runtime_instances values('${uuid(8)}','${uuid(30)}','personal','${uuid(3)}');
+ create function private.can_run_agent_definition(d uuid) returns boolean language sql as $$select true$$;
+ create table allowed_profiles(user_id uuid,profile text);
+ create function private.runtime_worker_serves_runtime(target uuid) returns boolean language sql as $$select auth.uid() in ('${uuid(1)}'::uuid,'${uuid(2)}'::uuid)$$;
+ create function private.can_control_runtime_profile_routines(target uuid,p text) returns boolean language sql as $$select exists(select 1 from public.allowed_profiles where user_id=auth.uid() and profile=p)$$;
+ create function private.runtime_routine_profile_registered(target uuid,p text) returns boolean language sql as $$select p <> 'forbidden'$$;
+ grant usage on schema auth to authenticated;
+ insert into runtime_agent_task_ops(id,runtime_id,requested_by,claimed_by,status,lease_expires_at) values('${uuid(9)}','${uuid(8)}','${uuid(3)}','${uuid(1)}','running',now()+interval '3 minutes');
+ insert into allowed_profiles values('${uuid(3)}','researcher');
+ insert into agent_installations(runtime_id,profile,status) values('${uuid(8)}','researcher','active'),('${uuid(8)}','archived','archived'),('${uuid(8)}','forbidden','active');`);
+ await db.exec(await readFile(new URL("../../supabase/migrations/20260909011000_execution_authorization.sql",import.meta.url),"utf8"));
+ const as=async(n:number)=>{await db.exec("reset role");await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uuid(n)]);await db.exec("set role authenticated");};
+ const allowed=()=>db.query<{allowed:boolean}>("select authorize_claimed_task_profiles($1,$2) as allowed",[uuid(9),["researcher"]]);
+ await as(1);assert.equal((await allowed()).rows[0].allowed,true);
+ assert.equal((await db.query<{id:string}>("select auth.uid() as id")).rows[0].id,uuid(1));
+ assert.deepEqual((await db.query("select * from list_runtime_execution_profiles($1)",[uuid(8)])).rows,[{profile:"researcher",status:"active"}]);
+ await as(2);await assert.rejects(allowed(),/cannot authorize/);
+ await as(3);await assert.rejects(allowed(),/cannot authorize/);
+ await db.exec("reset role");
+ await db.query("update runtime_agent_task_ops set op='swarm',swarm_spec=$1",[{workers:[{installation_id:uuid(20),profile:"researcher"}],verifier:"researcher",synthesizer:"researcher",verifier_installation_id:uuid(20),synthesizer_installation_id:uuid(20)}]);
+ await db.query("update agent_installations set id=$1 where profile='researcher'",[uuid(20)]);
+ await as(1);assert.equal((await allowed()).rows[0].allowed,true);
+ await db.exec(`reset role;update agent_installations set id='${uuid(21)}' where profile='researcher'`);await as(1);await assert.rejects(allowed(),/no longer active/);
+ await db.exec("reset role;update runtime_agent_task_ops set op='create'");
+ await db.exec("reset role;delete from allowed_profiles");await as(1);assert.equal((await allowed()).rows[0].allowed,false);
+ await db.exec("reset role;update runtime_agent_task_ops set lease_expires_at=now()-interval '1 minute'");await as(1);await assert.rejects(allowed(),/cannot authorize/);
+ await db.exec("reset role;update runtime_agent_task_ops set status='queued'");await as(1);await assert.rejects(allowed(),/cannot authorize/);
+ } finally {await db.close();}
+});

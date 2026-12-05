@@ -1,0 +1,46 @@
+/* Office night palette — the hub's semantic token vocabulary (see
+   hermes-hub/app/styles/tokens.css) carried over with the office's values.
+   One brand, two moods: same names and meanings as the hub, night hues here.
+   Every value below is lifted from the hand-written chrome it replaces —
+   this file tokenizes the existing palette, it does not repaint it. */
+:root {
+  /* Ground + surfaces (warm near-blacks). */
+  --canvas: #000000;
+  --canvas-raised: #0e0a04; /* floating shells above the scene, e.g. the chat dock */
+  --surface: #120e08; /* panels, dropdowns */
+  --surface-soft: #1c1610; /* raised chips, inputs, roster pill */
+  --surface-hover: #2a1e14;
+
+  /* Text. */
+  --ink: #ffffff;
+  --ink-soft: rgba(255, 255, 255, 0.7);
+  --ink-faint: rgba(255, 255, 255, 0.4);
+
+  /* Hairlines. */
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.15);
+
+  /* Semantic hues — hub meanings, office shades. The solid tokens are the
+     400-weight status colors the dots/foregrounds use; the -soft tokens are
+     the 500-weight/10% washes behind buttons and badges. */
+  --accent: #f59e0b; /* amber-500 */
+  --accent-soft: rgba(245, 158, 11, 0.1);
+  --info: #22d3ee; /* cyan-400 */
+  --info-soft: rgba(6, 182, 212, 0.1); /* cyan-500 @ 10% */
+  --positive: #34d399; /* emerald-400 */
+  --positive-soft: rgba(16, 185, 129, 0.1); /* emerald-500 @ 10% */
+  --attention: #fb7185; /* rose-400 */
+  --attention-soft: rgba(244, 63, 94, 0.1); /* rose-500 @ 10% */
+
+  /* Radii — hub names for the office's existing scale
+     (--radius-small / --radius-card / --radius-container in globals.css). */
+  --radius-sm: 6px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Shadows — night-tuned and deliberately self-contained: globals.css owns
+     --shadow-color for the themed shadow ramp, so these do not reference it. */
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.5);
+}

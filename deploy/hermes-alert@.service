@@ -1,0 +1,11 @@
+[Unit]
+Description=Slack failure alert for %i
+# Wired in from other units as: OnFailure=hermes-alert@%n.service
+# The instance string (%i) is the failed unit name, e.g. hermes-runtime-worker.service.
+
+[Service]
+Type=oneshot
+# Env file is optional (leading '-'): the script also reads it directly and no-ops
+# when the token/channel are absent, so a missing file never blocks the alert path.
+EnvironmentFile=-/root/.hermes-alert.env
+ExecStart=/usr/local/sbin/hermes-alert %i

@@ -1,0 +1,17 @@
+[Unit]
+Description=Hermes Model Gateway routes refresh (boot reconciliation)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=hermes
+Group=hermes
+EnvironmentFile=/home/hermes/.config/hermes-hub/hub-test.env
+Environment=HERMES_RUNTIME_ROOT=/home/hermes/runtimes
+Environment=HERMES_RUNTIME_TARGETS_FILE=/home/hermes/.config/hermes-hub/runtime-targets.json
+Environment=HERMES_MODEL_CREDENTIAL_STORE=/home/hermes/.config/hermes-hub/model-credentials
+ExecStart=/usr/bin/python3 /home/hermes/.local/lib/hermes-hub/model_routing_sync.py --once
+
+[Install]
+WantedBy=multi-user.target

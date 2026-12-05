@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Daily ops digest to Slack #saad-ops: numbers only, worst-first.
+
+Posts one message a day so the owner reads a single line on a good day. Catches the
+slow-leak class the audit found accumulating unnoticed (swap creep, release-dir
+growth, error-rate drift, crash-loops that NRestarts=0 hides). Everything reported is
+a count or a size — no log content, so nothing sensitive can leak. stdlib only.
+
+Invoked by hermes-ops-digest.service (timer, 08:30 America/New_York), running as root.
+
+Agent-layer metrics (both skipped when their env is unset, so the digest keeps
+working on hosts without runtimes):
+  OPS_DIGEST_RUNTIME_CONTAINER   docker container to measure prompt size in
+  OPS_DIGEST_PROMPT_PLATFORMS    comma-separated platforms (default: slack)
+  OPS_DIGEST_PROMPT_WARN_CHARS / OPS_DIGEST_PROMPT_CRIT_CHARS
+                                 system-prompt budget (default 35000 / 45000 —
+                                 the 2026-08-07 trim landed at ~30k, so warn
+                                 fires after ~5k chars of silent creep)
+  OPS_DIGEST_STATE_DBS           comma-separated host paths to runtime state.db
+                                 files (session counts + p90 prompt tokens)
+"""
+import json
+import math
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import time
+import urllib.request
+
+ENV_FILE = os.environ.get("HERMES_ALERT_ENV", "/root/.hermes-alert.env")
+STATE_FILE = os.environ.get("HERMES_DIGEST_STATE", "/var/lib/hermes-ops/state.json")
+DEFAULT_UNITS = [
+    "hermes-hub-test.service",
+    "hermes-runtime-worker.service",
+    "hermes-connection-broker.service",
+    "caddy.service",
+]
+BACKUP_ROOT = os.environ.get("HERMES_BACKUP_ROOT", "/home/hermes/runtimes/backups/scheduled")
+DOMAIN = os.environ.get("OPS_DIGEST_DOMAIN", "hermes-test.example.com")
+RECONCILE_SUMMARY = os.environ.get("RECONCILE_SUMMARY_PATH", "/var/lib/hermes-runtime-reconciler/summary.json")
+CERT_WARN_DAYS = 21
+
+
+def load_env(path):
+    env = {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                env[key.strip()] = value.strip().strip('"').strip("'")
+    except FileNotFoundError:
+        pass
+    return env
+
+
+def run(cmd, timeout=15):
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        return result.stdout
+    except Exception:
+        return ""
+
+
+def journal_counts(unit):
+    """(error-ish line count, start count) over the last 24h. Window may be shorter
+    than 24h after a journald vacuum/reboot — reported as-is, not inflated."""
+    text = run(["journalctl", "-u", unit, "--since", "24 hours ago", "--no-pager", "-o", "cat"])
+    starts = run(["journalctl", "-u", unit, "--since", "24 hours ago", "--no-pager"])
+    errors = len(re.findall(r"error|traceback", text, re.IGNORECASE))
+    started = len(re.findall(r"\bStarted\b", starts))
+    return errors, started
+
+
+def meminfo():
+    values = {}
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as handle:
+            for line in handle:
+                parts = line.split()
+                if len(parts) >= 2:
+                    values[parts[0].rstrip(":")] = int(parts[1])  # kB
+    except OSError:
+        return None
+    avail_mb = values.get("MemAvailable", 0) // 1024
+    swap_total = values.get("SwapTotal", 0)
+    swap_used_mb = (swap_total - values.get("SwapFree", 0)) // 1024
+    return avail_mb, swap_used_mb
+
+
+def disk_free_gb(path="/"):
+    try:
+        return shutil.disk_usage(path).free // (1024 ** 3)
+    except OSError:
+        return None
+
+
+def cert_days():
+    out = run(
+        ["bash", "-c",
+         f"echo | openssl s_client -connect {DOMAIN}:443 -servername {DOMAIN} 2>/dev/null "
+         "| openssl x509 -noout -enddate"],
+        timeout=15,
+    )
+    match = re.search(r"notAfter=(.*)", out)
+    if not match:
+        return None
+    end = run(["date", "-u", "-d", match.group(1).strip(), "+%s"]).strip()
+    now = run(["date", "-u", "+%s"]).strip()
+    if not end or not now:
+        return None
+    return (int(end) - int(now)) // 86400
+
+
+def backup_age_hours():
+    try:
+        entries = [d for d in os.scandir(BACKUP_ROOT) if d.is_dir()]
+    except OSError:
+        return None, None
+    if not entries:
+        return None, None
+    newest = max(entries, key=lambda d: d.stat().st_mtime)
+    age = (run(["date", "+%s"]).strip() or "0")
+    hours = (int(age) - int(newest.stat().st_mtime)) // 3600 if age.isdigit() else None
+    size = 0
+    manifest = os.path.join(newest.path, "BACKUP.json")
+    try:
+        with open(manifest, encoding="utf-8") as handle:
+            size = json.load(handle).get("snapshot_bytes", 0)
+    except (OSError, ValueError):
+        size = 0
+    return hours, size
+
+
+def prompt_size_line(platform, payload, prev_chars, warn_chars, crit_chars):
+    """(severity, line) for one platform's fixed-prompt budget, or None.
+
+    Chars only — the same number `hermes prompt-size` reports, so a digest line
+    and a hand-run measurement are directly comparable.
+    """
+    try:
+        chars = int(payload["system_prompt"]["chars"])
+        skills = int(payload.get("skills_index", {}).get("chars", 0))
+        tools = int(payload.get("tools", {}).get("count", 0))
+    except (KeyError, TypeError, ValueError):
+        return None
+    sev = 2 if chars > crit_chars else (1 if chars > warn_chars else 0)
+    delta = f" (was {prev_chars:,})" if prev_chars is not None else ""
+    return sev, f"prompt[{platform}]: {chars:,} chars (skills {skills:,}, {tools} tools){delta}"
+
+
+def runtime_prompt_sizes(container, platforms):
+    """[(platform, payload-or-None)] measured inside the runtime container.
+
+    Rootless docker belongs to the hermes user, so root shells in via sudo with
+    the runtime-dir env the daemon needs. A failed exec yields (platform, None)
+    — reported as unavailable rather than silently missing, because a broken
+    measurement pipeline is exactly how creep goes unnoticed again.
+    """
+    results = []
+    for platform in platforms:
+        out = run(
+            ["sudo", "-u", "hermes",
+             "env", "XDG_RUNTIME_DIR=/run/user/1000",
+             "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+             "docker", "exec", container,
+             "/opt/hermes/.venv/bin/hermes", "prompt-size", "--platform", platform, "--json"],
+            timeout=120,
+        )
+        start = out.find("{")
+        payload = None
+        if start != -1:
+            try:
+                payload = json.loads(out[start:])
+            except ValueError:
+                payload = None
+        results.append((platform, payload))
+    return results
+
+
+def percentile(values, fraction):
+    """Nearest-rank percentile: rounds up, so tiny samples err on the loud
+    side — with two sessions the p90 is the bigger one, not the smaller."""
+    if not values:
+        return 0
+    ordered = sorted(values)
+    rank = min(len(ordered), max(1, math.ceil(fraction * len(ordered))))
+    return ordered[rank - 1]
+
+
+def session_stats(db_path):
+    """(open_count, active_24h, p90_input_tokens) from a runtime state.db, or None.
+
+    Read-only URI open: the gateway owns this database and a digest must never
+    take a write lock on it. Counts and token sizes only — no session content.
+    """
+    now = time.time()
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5)
+        try:
+            open_count = conn.execute(
+                "SELECT COUNT(*) FROM sessions WHERE ended_at IS NULL"
+            ).fetchone()[0]
+            active_tokens = [
+                row[0] or 0
+                for row in conn.execute(
+                    "SELECT input_tokens FROM sessions WHERE last_activity_at > ?",
+                    (now - 86400,),
+                )
+            ]
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+    return open_count, len(active_tokens), percentile(active_tokens, 0.9)
+
+
+def reconcile_summary():
+    """One line from the runtime reconciler's last run; None when it never ran."""
+    try:
+        with open(RECONCILE_SUMMARY, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    runtimes = payload.get("runtimes") or {}
+    if not runtimes:
+        return None
+    failed = [
+        name for name, status in runtimes.items()
+        if status.startswith(("failed", "still_drifted"))
+    ]
+    stamp = str(payload.get("generated_at", ""))[:16]
+    if failed:
+        return (2, f"reconcile: {len(failed)} failing ({', '.join(failed)}) @ {stamp}")
+    return (0, f"reconcile: all {len(runtimes)} runtimes ok @ {stamp}")
+
+
+def session_line(label, stats):
+    """(severity, line) for one runtime's session hygiene.
+
+    Thresholds follow the 2026-08-07 audit: 853 never-archived sessions and
+    156k-token prompts were the slow leak, so open-session count and p90 prompt
+    tokens are the two numbers that must not silently regress.
+    """
+    open_count, active, p90_tokens = stats
+    sev = 0
+    if open_count > 300 or p90_tokens > 120_000:
+        sev = 1
+    if open_count > 900:
+        sev = 2
+    return sev, (
+        f"sessions[{label}]: {open_count} open, {active} active/24h, "
+        f"p90 prompt {p90_tokens // 1000}k tok"
+    )
+
+
+def load_state():
+    try:
+        with open(STATE_FILE, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state):
+    try:
+        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+        with open(STATE_FILE, "w", encoding="utf-8") as handle:
+            json.dump(state, handle)
+    except OSError:
+        pass
+
+
+def build_report():
+    """Return (worst_severity 0/1/2, list of (severity, line))."""
+    units = os.environ.get("OPS_DIGEST_UNITS", ",".join(DEFAULT_UNITS)).split(",")
+    prev = load_state()
+    lines = []
+    worst = 0
+
+    for unit in [u.strip() for u in units if u.strip()]:
+        errors, starts = journal_counts(unit)
+        prev_errors = prev.get("errors", {}).get(unit)
+        delta = f" (was {prev_errors})" if prev_errors is not None else ""
+        sev = 0
+        if starts > 5:
+            sev = max(sev, 2)  # crash-loop
+        elif prev_errors and errors > max(3, prev_errors * 3):
+            sev = max(sev, 1)  # error-rate spike vs trailing value
+        elif errors > 0:
+            sev = max(sev, 1)
+        worst = max(worst, sev)
+        lines.append((sev, f"{unit}: {errors} err{delta}, {starts} start(s) /24h"))
+        prev.setdefault("errors", {})[unit] = errors
+
+    mem = meminfo()
+    if mem:
+        avail_mb, swap_used_mb = mem
+        sev = 2 if swap_used_mb > 1500 else (1 if swap_used_mb > 500 else 0)
+        worst = max(worst, sev)
+        lines.append((sev, f"mem: {avail_mb} MB avail, {swap_used_mb} MB swap used"))
+
+    free_gb = disk_free_gb()
+    if free_gb is not None:
+        sev = 2 if free_gb < 5 else (1 if free_gb < 15 else 0)
+        worst = max(worst, sev)
+        lines.append((sev, f"disk: {free_gb} GB free on /"))
+
+    days = cert_days()
+    if days is not None:
+        sev = 2 if days < 7 else (1 if days < CERT_WARN_DAYS else 0)
+        worst = max(worst, sev)
+        lines.append((sev, f"cert {DOMAIN}: {days} days to expiry"))
+
+    hours, size = backup_age_hours()
+    if hours is None:
+        worst = max(worst, 2)
+        lines.append((2, "backup: none recorded yet"))
+    else:
+        sev = 2 if hours > 26 else 0
+        worst = max(worst, sev)
+        mb = size // (1024 * 1024)
+        lines.append((sev, f"backup: {hours}h ago, {mb} MB"))
+
+    container = os.environ.get("OPS_DIGEST_RUNTIME_CONTAINER", "").strip()
+    if container:
+        platforms = [
+            p.strip()
+            for p in os.environ.get("OPS_DIGEST_PROMPT_PLATFORMS", "slack").split(",")
+            if p.strip()
+        ]
+        warn_chars = int(os.environ.get("OPS_DIGEST_PROMPT_WARN_CHARS", "35000"))
+        crit_chars = int(os.environ.get("OPS_DIGEST_PROMPT_CRIT_CHARS", "45000"))
+        for platform, payload in runtime_prompt_sizes(container, platforms):
+            entry = None
+            if payload is not None:
+                entry = prompt_size_line(
+                    platform, payload,
+                    prev.get("prompt_chars", {}).get(platform),
+                    warn_chars, crit_chars,
+                )
+            if entry is None:
+                # A dead measurement pipeline hides creep; that is a real yellow.
+                entry = (1, f"prompt[{platform}]: unavailable (docker exec failed)")
+            else:
+                prev.setdefault("prompt_chars", {})[platform] = int(payload["system_prompt"]["chars"])
+            worst = max(worst, entry[0])
+            lines.append(entry)
+
+    for db_path in [p.strip() for p in os.environ.get("OPS_DIGEST_STATE_DBS", "").split(",") if p.strip()]:
+        label = os.path.basename(os.path.dirname(db_path)) or db_path
+        stats = session_stats(db_path)
+        entry = (1, f"sessions[{label}]: unavailable ({db_path})") if stats is None else session_line(label, stats)
+        worst = max(worst, entry[0])
+        lines.append(entry)
+
+    entry = reconcile_summary()
+    if entry is not None:
+        worst = max(worst, entry[0])
+        lines.append(entry)
+
+    save_state(prev)
+    lines.sort(key=lambda item: item[0], reverse=True)
+    return worst, lines
+
+
+def post(token, channel, text):
+    payload = json.dumps({"channel": channel, "text": text}).encode("utf-8")
+    request = urllib.request.Request(
+        "https://slack.com/api/chat.postMessage",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=utf-8",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        body = json.loads(response.read())
+        if not body.get("ok"):
+            print(f"hermes-ops-digest: slack error {body.get('error')}")
+
+
+def main():
+    env = load_env(ENV_FILE)
+    token = env.get("MY_SAAD_SLACK_BOT_TOKEN") or os.environ.get("MY_SAAD_SLACK_BOT_TOKEN", "")
+    channel = env.get("OPS_SLACK_CHANNEL_ID") or os.environ.get("OPS_SLACK_CHANNEL_ID", "")
+    if not token or not channel:
+        print("hermes-ops-digest: no token/channel configured; skipping")
+        return 0
+
+    worst, lines = build_report()
+    headline = {0: ":large_green_circle:", 1: ":large_yellow_circle:", 2: ":red_circle:"}[worst]
+    host = os.uname().nodename
+    text = f"{headline} *Hermes ops digest* — {host}\n" + "\n".join(line for _, line in lines)
+    try:
+        post(token, channel, text)
+    except Exception as exc:
+        print(f"hermes-ops-digest: post failed: {exc}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

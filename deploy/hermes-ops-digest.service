@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily Hermes ops digest to Slack #saad-ops
+Wants=network-online.target
+After=network-online.target
+# If the digest itself dies, the alert rail still speaks.
+OnFailure=hermes-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/root/.hermes-alert.env
+ExecStart=/usr/local/sbin/hermes-ops-digest
+Nice=10

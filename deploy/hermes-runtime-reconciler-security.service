@@ -1,0 +1,10 @@
+[Unit]
+Description=Hermes runtime security audit (OSV supply-chain scan per runtime)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/root/.hermes-alert.env
+ExecStart=/usr/local/sbin/hermes-runtime-reconciler --security-audit
+Nice=10

@@ -1,0 +1,308 @@
+/* agents — area-specific rules migrated off pages.css during the 2026-09-06 tonal redesign.
+   No 1px dividers here: rows separate by tone and padding (see ui.css).
+   Covers: /agents directory (with agents-directory.module.css), /agents/new,
+   /agents/rooms, /agents/<id> and its Chat / Tasks / Results / Messages /
+   Notebooks / Memory / Share sub-pages, the shared (grantee) agent view, and
+   the People panel on company settings. */
+@layer components {
+  /* ---- Directory: notices, alerts, company section ------------------------ */
+  .agent-hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 12px; }
+  .agent-card { position: relative; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+  .agent-card > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .agent-card-icon { width: 32px; height: 32px; display: grid; flex: none; place-items: center; border-radius: 11px; background: var(--accent-soft); color: var(--accent-ink); }
+  /* Deterministic personal-agent avatar: hue comes inline via --agent-hue, the
+     saturation/lightness pair is fixed here per theme so the glyph stays legible. */
+  .agent-identity-avatar { display: grid; flex: none; place-items: center; border-radius: 30%; font-family: var(--font-display); font-weight: var(--weight-bold); line-height: 1; background: hsl(var(--agent-hue, 24) 56% 89%); color: hsl(var(--agent-hue, 24) 48% 32%); }
+  [data-theme="dark"] .agent-identity-avatar { background: hsl(var(--agent-hue, 24) 30% 30%); color: hsl(var(--agent-hue, 24) 66% 82%); }
+  .agent-card-name { font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: -0.01em; line-height: 1.25; }
+  .agent-card-name a { display: block; color: inherit; text-decoration: none; }
+  /* Covers the card so the whole surface is clickable without nesting anchors. */
+  .agent-card-name a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .agent-card-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.5; }
+  .agent-card-scope { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-faint); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+  .agent-card[data-scope="shared_out"] .agent-card-scope,
+  .agent-card[data-scope="shared_in"] .agent-card-scope { color: var(--accent-ink); }
+  .agent-card-browser { display: inline-grid; place-items: center; color: var(--ink-faint); }
+  .agent-card-signals { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; min-width: 0; }
+  /* One line of live office narration under the pill; truncates, never wraps. */
+  .agent-card-presence { overflow: hidden; color: var(--ink-faint); font-size: var(--text-xs); line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+  .agent-card-activity { overflow: hidden; color: var(--ink-faint); font-size: var(--text-xs); line-height: 1.45; white-space: nowrap; text-overflow: ellipsis; }
+  .agent-card-activity small { font-size: inherit; }
+  .agent-card-activity-title { color: var(--ink-soft); }
+  /* Sits above the title's overlay so the secondary action stays reachable. */
+  .agent-card-share { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: auto; border-radius: 9px; background: var(--well); color: var(--ink-soft); transition: background 160ms var(--ease-out), color 160ms var(--ease-out); }
+  .agent-card-share:hover { background: var(--accent-soft); color: var(--accent-ink); }
+  /* "Chat at their desk": same raised chip as Share, leading the footer. */
+  .agent-card-office { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: var(--well); color: var(--ink-soft); transition: background 160ms var(--ease-out), color 160ms var(--ease-out); }
+  .agent-card-office:hover { background: var(--accent-soft); color: var(--accent-ink); }
+  .agent-card-office + .agent-card-share { margin-left: auto; }
+  .agent-card-office + .agent-card-open { margin-left: auto; }
+
+  .agent-hub-notice { align-items: center; }
+  .agent-hub-notice .saad-mascot { width: 40px; height: 40px; margin: 0; flex: none; }
+  .agent-hub-notice > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; flex: 1; min-width: 0; color: var(--ink); font-size: var(--text-sm); }
+  .agent-hub-notice > div > span { flex: 1 1 260px; min-width: 0; }
+  .agent-hub-alert > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--ink); font-size: var(--text-sm); }
+  .agent-hub-alert strong { color: var(--attention); }
+  .agent-hub-alert details { flex-basis: 100%; color: var(--ink-soft); font-size: var(--text-xs); }
+  .agent-hub-alert summary { cursor: pointer; font-weight: var(--weight-bold); }
+  .agent-hub-alert details span { display: block; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .agent-hub-company { margin-top: 8px; }
+  .agent-hub-link-card { display: flex; align-items: center; gap: 16px; color: inherit; text-decoration: none; }
+  .agent-hub-link-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); }
+  .agent-hub-link-copy { flex: 1; display: grid; gap: 3px; min-width: 0; }
+  .agent-hub-link-copy strong { font-size: var(--text-md); }
+  .agent-hub-link-copy > span { color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.5; }
+  .agent-hub-link-card > svg:last-child { color: var(--ink-faint); }
+
+  /* ---- Per-agent sub-navigation + lifecycle controls ---------------------- */
+  /* Tabs and the lifecycle controls share one row: where am I, and what can I
+     do to this agent. The row owns the outer spacing so the pill strip keeps
+     its own shape. */
+  .agent-page-nav-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; min-width: 0; margin: 12px 20px 0; }
+  .page .agent-page-nav-row { margin: 0; }
+  .agent-page-nav { flex: 0 1 auto; min-width: 0; }
+  .agent-page-nav-row + .chat-hub { flex: 1 1 auto; min-height: 0; }
+  .chat-hub-page.agent-chat-page { display: flex; flex-direction: column; }
+  .chat-hub-page.agent-chat-page .agent-page-nav-row { flex: 0 0 auto; }
+  .agent-page-nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .agent-lifecycle-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .agent-lifecycle-controls .soft-button, .agent-page-nav-actions .soft-button { min-height: 36px; padding: 0 12px; font-size: var(--text-xs); }
+  .agent-lifecycle-confirm { padding: 0 4px; color: var(--ink-soft); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+  .agent-lifecycle-danger { color: var(--attention); }
+  .agent-lifecycle-confirm-input { min-height: 36px; width: 160px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--ring); color: var(--ink); font-size: var(--text-xs); }
+  .agent-lifecycle-confirm-input:focus-visible { outline: none; box-shadow: var(--ring-strong); }
+  /* Inline in the identity strip, so the error is a compact chip, not a callout. */
+  .agent-lifecycle-error { padding: 6px 10px; border-radius: 9px; font-size: var(--text-xs); }
+  .agent-lifecycle-pill { font-size: var(--text-xs); }
+
+  /* Identity strip under the tabs on the chat page: status, description, and
+     the controls that act on that status, in one soft band. Its inner padding
+     is the tab strip's (4px) plus 2px, so the trailing buttons end where the
+     strip's last segment would, and the band's 48px height matches the strip. */
+  .agent-identity-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex: 0 0 auto; min-height: 48px; margin: 8px 20px 0; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--well); }
+  .agent-identity-strip > p { flex: 1 1 240px; min-width: 0; margin: 0; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.5; }
+  .agent-identity-strip > .agent-identity-blank { color: var(--ink-faint); }
+  .agent-identity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+  .agent-identity-strip .soft-button { min-height: 36px; padding: 0 12px; font-size: var(--text-xs); background: var(--surface); box-shadow: var(--ring); }
+  .agent-identity-strip .soft-button:hover:not(:disabled) { background: var(--surface); box-shadow: var(--ring-strong); }
+  .agent-identity-status { flex: none; }
+  .agent-lifecycle-banner { flex: 0 0 auto; margin: 8px 20px 0; color: var(--ink); font-size: var(--text-sm); }
+  .agent-lifecycle-banner[data-tone="attention"] { color: var(--attention); }
+
+  .agent-detail-page { max-width: 1180px; margin: 0 auto; }
+  /* Agent pages (owner + shared) run inside the full-bleed chat chrome, which
+     is height:100dvh and overflow:hidden. The shared/grantee view is a
+     document, not a transcript — give it the page scroll the chrome took away. */
+  .main-shell[data-chat="true"] .agent-detail-page { height: 100%; overflow-y: auto; padding: 18px clamp(20px, 4vw, 64px) 56px; overscroll-behavior: contain; }
+
+  /* ---- New agent: templates + setup chat ---------------------------------- */
+  .agent-gate-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 24px; }
+  .agent-gate-panel h2 { font-family: var(--font-display); font-size: 25px; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
+  .agent-gate-panel p { max-width: 640px; margin-top: 6px; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.6; }
+  .agent-gate-panel p em { font-style: normal; font-weight: var(--weight-bold); }
+  .agent-gate-panel .primary-button { margin-top: 14px; }
+  .agent-templates { display: grid; gap: 4px; }
+  /* The builder chat is a grid child with auto margins from chat.css, which
+     would shrink it to its content width and float it mid-page. Fill the page
+     column so it lines up with the header above it. */
+  .agent-builder-page .agent-setup { width: 100%; max-width: none; margin: 0; }
+  /* Template picker: raised tiles on a well, three across. The list markup is
+     semantic, the bullets are not. */
+  ul.agent-template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  ul.agent-template-grid > li { display: grid; min-width: 0; }
+  .agent-template-tile { height: 100%; align-content: start; }
+  .agent-template-tile .ui-tile-meta { display: grid; gap: 4px; margin-top: 8px; }
+  .agent-template-tile .ui-tile-meta > span { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 6px; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.45; }
+  .agent-template-tile .ui-tile-meta > span > b { color: var(--ink-faint); font-weight: var(--weight-bold); }
+  .agent-template-tile .ui-tile-meta > span > span { min-width: 0; }
+  @media (max-width: 1100px) { ul.agent-template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { ul.agent-template-grid { grid-template-columns: 1fr; } }
+
+  /* Setup chat chrome: a band on top, a well band underneath — the transcript
+     between them is chat.css's. */
+  .agent-setup-head { border-radius: 0; }
+  .agent-setup-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .agent-setup-identity > span:last-child { display: grid; gap: 1px; min-width: 0; }
+  .agent-setup-identity strong { font-size: var(--text-sm); }
+  .agent-setup-identity small { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .agent-setup-avatar { width: 34px; height: 34px; display: grid; flex: none; place-items: center; border-radius: 11px; background: var(--accent-soft); color: var(--accent-ink); }
+  .agent-setup-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; padding: 14px 18px; background: var(--well); }
+  .agent-setup-boundary { display: flex; align-items: center; gap: 10px; color: var(--positive); }
+  .agent-setup-boundary > span { display: grid; gap: 1px; color: var(--ink); }
+  .agent-setup-boundary strong { font-size: var(--text-xs); }
+  .agent-setup-boundary small { color: var(--ink-faint); font-size: var(--text-2xs); }
+  /* .agent-chat-history* chips are styled by app/styles/areas/chat.css (chat area). */
+  .agent-conversation-created { display: grid; gap: 8px; padding: 12px 18px 0; }
+  .agent-created-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--positive-soft); color: var(--ink); text-decoration: none; transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+  .agent-created-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-panel); }
+  .agent-created-card > span { display: grid; gap: 2px; min-width: 0; }
+  .agent-created-card strong { font-size: var(--text-sm); }
+  .agent-created-card small { overflow: hidden; color: var(--ink-soft); font-size: var(--text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+  .agent-created-card > svg { color: var(--positive); }
+
+  /* ---- Notebooks (list on a well | reader panel) --------------------------- */
+  .notebooks-layout { grid-template-columns: minmax(200px, 0.3fr) minmax(0, 0.7fr); }
+  .notebooks-list { display: grid; gap: 6px; align-content: start; }
+  .notebooks-count { padding: 2px 10px 0; color: var(--ink-faint); font-size: var(--text-2xs); }
+  .notebooks-item-name { overflow-wrap: anywhere; }
+  .notebooks-nomatch { padding: 8px 10px; }
+  .notebooks-reader-body { min-height: 200px; padding: 20px 22px; overflow-x: auto; }
+  @media (max-width: 720px) { .notebooks-layout { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---- Memory (per-agent mirror; also used on /memory) -------------------- */
+  .agent-memory-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .agent-memory-current { line-height: 1.65; color: var(--ink-soft); }
+  .agent-memory-current details { margin-top: 10px; }
+  .agent-memory-current summary { cursor: pointer; color: var(--accent-ink); font-size: var(--text-xs); font-weight: var(--weight-bold); padding: 6px 0; }
+  .agent-memory-current:has(details[open]) > ul { display: none; }
+  .agent-memory-entries { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .agent-memory-entries li { padding: 7px 10px; border-radius: 9px; font-size: var(--text-xs); line-height: 1.55; }
+  .agent-memory-entries li:nth-child(odd) { background: var(--zebra); }
+  .agent-memory-hint { margin-top: 8px; }
+  .agent-memory-note { margin-top: 4px; }
+  .agent-memory-note > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: 1; }
+  .agent-memory-heading { margin-bottom: 16px; }
+  .agent-memory-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+  .agent-memory-heading .memory-archive-sub { margin-top: 4px; font-size: var(--text-xs); }
+  .agent-memory-note-hint { margin-left: auto; color: var(--ink-faint); }
+  .agent-memory-note svg { color: var(--positive); }
+  @media (max-width: 640px) { .agent-memory-sections { grid-template-columns: 1fr; } }
+
+  /* ---- Messages (agents/<id>/messages): one exchange per panel ------------ */
+  .agent-messages { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .agent-message { display: grid; gap: 10px; }
+  .agent-message-head { display: flex; align-items: center; gap: 10px; color: var(--ink-soft); font-size: var(--text-xs); }
+  .agent-message-direction { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--well); color: var(--ink-soft); }
+  .agent-message-direction[data-direction="sent"] { background: var(--accent-soft); color: var(--accent-ink); }
+  .agent-message-direction[data-direction="received"] { background: var(--info-soft); color: var(--info); }
+  .agent-message-parties { display: inline-flex; flex-wrap: wrap; gap: 4px; color: var(--ink); font-weight: var(--weight-bold); }
+  .agent-message-parties a { text-decoration: underline; text-underline-offset: 2px; }
+  .agent-message-time { margin-left: auto; color: var(--ink-faint); font-size: var(--text-2xs); white-space: nowrap; }
+  .agent-message-body { margin: 0; font-size: var(--text-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* The reply is a tinted block (was a 3px accent stripe). */
+  .agent-message-reply { display: grid; gap: 4px; margin: 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--well); font-size: var(--text-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .agent-message-pending { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink-soft); font-size: var(--text-sm); }
+
+  /* ---- Rooms (agents/rooms): list on a well | the live room ---------------- */
+  .agent-rooms { min-width: 0; margin: 0; grid-template-columns: minmax(240px, 0.32fr) minmax(0, 0.68fr); }
+  .agent-rooms-list { display: grid; align-content: start; gap: 8px; }
+  .agent-rooms-list-head { min-height: 34px; margin: 4px 6px 2px; }
+  .agent-rooms-list-head .ui-section-title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-md); }
+  .agent-rooms-list-head .soft-button { min-height: 34px; padding: 0 11px; font-size: var(--text-xs); background: var(--surface); box-shadow: var(--ring); }
+  .agent-rooms-create { display: grid; gap: 10px; }
+  .agent-rooms-create fieldset { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .agent-rooms-create legend { padding: 0 0 6px; }
+  .agent-rooms-member { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 9px; font-size: var(--text-sm); cursor: pointer; }
+  .agent-rooms-member:hover { background: var(--tile-hover); }
+  .agent-rooms-member input { accent-color: var(--accent); }
+  .agent-rooms-member code { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .agent-rooms-empty { margin: 0; padding: 10px 12px 12px; color: var(--ink-faint); font-size: var(--text-xs); }
+  .agent-rooms-blank { padding: 36px 24px; }
+  .agent-rooms-room { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; align-content: start; min-height: 0; }
+  .agent-rooms-room:has(> .agent-rooms-alert) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .agent-rooms-alert { margin: 12px 14px 0; }
+  .agent-rooms-alert > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: 1; }
+  .agent-rooms-alert p { margin: 0; flex: 1 1 240px; }
+  .agent-rooms-status { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 28px 18px; color: var(--ink-soft); font-size: var(--text-sm); }
+  .agent-rooms-room-head { align-items: flex-start; }
+  .agent-rooms-room-title { display: grid; gap: 4px; min-width: 0; }
+  .agent-rooms-room-title h2 { margin: 0; color: var(--ink); font-size: var(--text-lg); font-weight: var(--weight-black); letter-spacing: -0.02em; }
+  .agent-rooms-room-title p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; color: var(--ink-soft); font-size: var(--text-xs); }
+  .agent-rooms-room-actions { display: flex; flex: none; gap: 6px; }
+  .agent-rooms-room-actions .soft-button { min-height: 34px; padding: 0 11px; font-size: var(--text-xs); background: var(--surface); box-shadow: var(--ring); }
+  .agent-rooms-log { display: grid; align-content: start; gap: 6px; max-height: 60vh; min-height: 240px; margin: 0; padding: 12px 14px 4px; overflow: auto; list-style: none; }
+  .agent-rooms-quiet { padding: 8px 4px; color: var(--ink-faint); font-size: var(--text-sm); }
+  .agent-rooms-event { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--well); }
+  .agent-rooms-event[data-kind="message.user"] { background: var(--accent-soft); }
+  .agent-rooms-event-head { display: flex; align-items: baseline; gap: 8px; font-size: var(--text-xs); }
+  .agent-rooms-event-head strong { font-weight: var(--weight-bold); }
+  .agent-rooms-event-head time { margin-left: auto; color: var(--ink-faint); font-size: var(--text-2xs); }
+  .agent-rooms-event-kind { color: var(--ink-soft); }
+  .agent-rooms-event p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: 1.55; }
+  .agent-rooms-more { padding: 0 14px; }
+  .agent-rooms-send { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; padding: 10px 14px 14px; }
+  .agent-rooms-send .ui-field > textarea { padding: 10px 0; }
+  .agent-rooms-unavailable { margin: 0; }
+  .agent-rooms-unavailable h2 { margin: 0 0 6px; font-size: 15px; }
+  .agent-rooms-unavailable p { margin: 0; color: var(--ink-soft); }
+  @media (max-width: 900px) { .agent-rooms { grid-template-columns: 1fr; } }
+
+  /* ---- Share: invite form + grants | A2A access ----------------------------- */
+  .agent-share-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 14px; align-items: start; }
+  .agent-share-card { display: grid; gap: 16px; align-content: start; }
+  .agent-share-card .ui-section-head { margin: 0; }
+  .agent-share-scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .agent-share-fields { display: grid; gap: 12px; }
+  .agent-share-fields-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .agent-share-warning > div, .agent-share-boundary > div { display: grid; gap: 3px; }
+  .agent-share-boundary strong { color: var(--ink); }
+  .agent-share-boundary span { color: var(--ink-soft); }
+  .agent-share-warning strong { color: var(--attention); }
+  .agent-share-warning span { color: var(--ink-soft); }
+  .agent-share-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; }
+  .agent-share-actions[data-align="end"] { justify-content: flex-end; }
+  .agent-share-actions p { flex: 1 1 200px; margin: 0; color: var(--attention); font-size: var(--text-xs); }
+  .agent-share-actions p[data-tone="success"] { color: var(--positive); }
+  .agent-share-revoke { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 9px; background: transparent; color: var(--ink-faint); cursor: pointer; transition: background 160ms var(--ease-out), color 160ms var(--ease-out); }
+  .agent-share-revoke:hover:not(:disabled) { background: var(--attention-soft); color: var(--attention); }
+  .agent-share-revoke:disabled { opacity: .5; }
+  .agent-a2a { display: grid; gap: 14px; }
+  .agent-a2a .ui-section-head { margin: 0; }
+  .agent-a2a-intro { display: block; max-width: 70ch; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.55; }
+  .agent-a2a-code { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .agent-a2a-code code { flex: 1 1 auto; min-width: 0; overflow: hidden; padding: 8px 10px; border-radius: 9px; background: var(--well); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  .agent-a2a-code .soft-button { flex: none; min-height: 34px; padding: 0 11px; font-size: var(--text-xs); }
+  .agent-a2a-minted > div { display: grid; gap: 8px; flex: 1; min-width: 0; }
+  .agent-a2a-minted p { margin: 0; color: var(--ink); font-size: var(--text-sm); }
+  .agent-a2a-minted .agent-a2a-code code { background: var(--surface); }
+  /* On a zebra key/value row the well tone vanishes; raise the code instead. */
+  .ui-kv .agent-a2a-code code { background: var(--surface); box-shadow: var(--ring); }
+  .agent-a2a-note { margin: 0; color: var(--ink-soft); font-size: var(--text-sm); }
+  .agent-a2a-row[data-revoked="true"] { opacity: 0.6; }
+  .agent-a2a-row code { font-size: var(--text-2xs); }
+  @media (max-width: 900px) { .agent-share-layout { grid-template-columns: 1fr; } .agent-share-fields-row { grid-template-columns: 1fr; } }
+
+  /* ---- Shared (grantee) agent view ------------------------------------------ */
+  .agent-shared-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .agent-shared-panel { display: grid; align-content: start; gap: 14px; min-height: 200px; }
+  .agent-shared-panel-wide { grid-column: 1 / -1; min-height: 0; }
+  .agent-shared-panel-head { display: flex; align-items: center; gap: 12px; }
+  .agent-shared-panel-head > div { display: grid; gap: 2px; min-width: 0; flex: 1; }
+  .agent-shared-panel-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: var(--weight-black); letter-spacing: -0.02em; text-transform: capitalize; }
+  .agent-shared-icon { width: 40px; height: 40px; display: grid; flex: none; place-items: center; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); }
+  .agent-shared-panel > p { margin: 0; white-space: pre-wrap; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.65; }
+  .agent-shared-boundary > div { display: grid; gap: 2px; }
+  .agent-shared-boundary strong { color: var(--ink); }
+  .agent-shared-boundary span { color: var(--ink-soft); }
+  @media (max-width: 800px) { .agent-shared-grid { grid-template-columns: 1fr; } }
+
+  /* ---- People panel (company settings) ------------------------------------- */
+  .people-panel { display: grid; gap: 14px; margin-top: 18px; }
+  .people-panel .ui-section-head { margin: 0; }
+  .people-panel .ui-tile-trailing { flex-wrap: wrap; justify-content: flex-end; }
+  .people-panel .ui-pill svg { width: 12px; height: 12px; }
+  .people-empty { margin: 0; padding: 12px; }
+  .people-former { display: grid; gap: 8px; }
+  .people-former .ui-eyebrow { padding: 0 6px; }
+  .people-offboard-steps { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--text-sm); line-height: 1.5; }
+  .people-offboard-confirm { margin-top: 16px; }
+  .people-offboard-confirm strong { color: var(--ink); }
+
+  /* Job-hunt application drawer still reuses this section class: tonal, not bordered. */
+  .agent-drawer-section { margin-top: 12px; padding: 16px; border: 0; border-radius: 16px; background: var(--well); }
+  .agent-drawer-section .panel-heading { margin-bottom: 12px; }
+
+  @media (max-width: 640px) {
+    .agent-page-nav-row { margin-inline: 12px; }
+    .page .agent-page-nav-row { margin-inline: 0; }
+    .agent-page-nav { flex-basis: 100%; }
+    .agent-page-nav-actions { padding: 0; }
+    .agent-identity-strip, .agent-lifecycle-banner { margin-inline: 12px; }
+    .agent-identity-strip { padding: 8px 8px 8px 12px; }
+    .agent-identity-actions { width: 100%; margin-left: 0; }
+    .agent-gate-panel { grid-template-columns: 1fr; }
+    .agent-share-scope { grid-template-columns: 1fr; }
+    .agent-setup-foot { flex-direction: column; align-items: stretch; }
+  }
+}

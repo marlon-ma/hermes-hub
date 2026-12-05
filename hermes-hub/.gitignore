@@ -1,0 +1,15 @@
+.next/
+.next-ui/
+node_modules
+.venv/
+__pycache__/
+.env*
+!.env.example
+*.log
+*.tsbuildinfo
+.DS_Store
+.supabase/
+
+# Playwright
+test-results/
+playwright-report/

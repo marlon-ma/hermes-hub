@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config_file="${HERMES_BRIDGE_CONFIG:-/home/hermes/.config/hermes-hub/runtime-worker.env}"
+broker_script="/home/hermes/.local/lib/hermes-hub/connection_broker.py"
+
+set -a
+# shellcheck disable=SC1090
+. "$config_file"
+set +a
+
+runtime_uid="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/${runtime_uid}}"
+export DOCKER_HOST="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR}/docker.sock}"
+
+exec "${PYTHON_BIN:-python3}" "$broker_script"

@@ -1,0 +1,7 @@
+# Unified-diff context lines intentionally carry one marker space. Treat the
+# versioned runtime patch as an artifact instead of source whitespace.
+hermes-hub/runtime-worker/patches/*.patch -whitespace
+
+# Agent Reach references are byte-for-byte vendored from the pinned upstream
+# commit and are verified by SHA-256 tests. Preserve upstream whitespace.
+hermes-hub/runtime-worker/skills/hawala/agent-reach/references/*.md -whitespace

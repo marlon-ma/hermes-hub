@@ -1,0 +1,37 @@
+# Company Base skills allowlist — curation input for
+# runtime-worker/refresh_company_base.py.
+#
+# One skill directory per line, relative to /opt/data/skills inside the
+# company runtime (nested one level is fine, e.g. hawala/company-brain-search).
+# Lines starting with # and blank lines are ignored. A listed directory that
+# does not exist is logged (company_base_skill_missing) and skipped.
+#
+# Deploy: copy this file to
+#   ${HERMES_RUNTIME_ROOT}/company-base/company-base-allowlist.txt
+# (or point HERMES_COMPANY_BASE_ALLOWLIST at it in the worker env).
+#
+# REGENERATE from the live 85 enabled capabilities:
+#   python3 - <<'PY'
+#   import json
+#   m = json.load(open('/home/hermes/runtimes/data/marlon-company/capability-manifest.json'))
+#   # print every enabled skill dir; adjust key names to the manifest shape
+#   PY
+# then REMOVE anything on the isolation list of
+# docs/COMPANY_BRAIN_CAPABILITY_MIGRATION.md ("已迁移但隔离禁用"): gaming
+# (Minecraft/Pokemon/game servers), smart home, Spotify, Apple personal
+# automation (macOS automation, iCloud Find My, iMessage), model-training
+# stacks (Axolotl/Unsloth), self-improving/godmode/third-party skill
+# installers, personal media generation. Those must never reach a shared
+# read-only surface.
+#
+# Seeded 2026-08-07 from the restored-capability families named in
+# docs/COMPANY_BRAIN_CAPABILITY_MIGRATION.md plus the shipped Hawala skills.
+# Ops: replace with the manifest-derived list on first deploy.
+
+hawala
+sentry-observability
+mobile-release-observability
+expo-eas-release
+hawala-wallet-infrastructure-ops
+hawala-rewards-approval-reporting
+git-forensics

@@ -1,0 +1,33 @@
+# Hardening: reject unknown hosts (public-IP scans, stale DNS) instead of
+# 308-redirecting them. Keeps scanner noise out of the upstream and avoids
+# leaking that this IP hosts anything at all.
+{
+	respond 404
+}
+
+hermes-test.example.com {
+  log {
+    output file /var/log/caddy/saad-test-access.log {
+      roll_size 10MiB
+      roll_keep 3
+    }
+    format filter {
+      wrap json
+      fields {
+        request>headers>Cookie delete
+        request>headers>Authorization delete
+      }
+    }
+  }
+
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:3001 {
+    flush_interval -1
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+}

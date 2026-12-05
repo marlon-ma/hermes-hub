@@ -1,0 +1,12 @@
+.dock { right: 12px; max-width: calc(100vw - 24px); }
+.window { width: 780px; max-width: 100%; height: min(560px, calc(100dvh - 88px)); }
+.window[data-roster-collapsed="true"] { width: 680px; }
+.roster { min-width: 0; }
+@media (min-width: 1200px) {
+  .dock[data-hq-open="true"] { right: 404px; max-width: calc(100vw - 416px); }
+}
+@media (max-width: 767px) {
+  .window { width: calc(100vw - 24px); height: min(580px, calc(100dvh - 112px)); border-radius: 10px; }
+  .roster { width: 48px; }
+  .rosterToggle { display: none; }
+}

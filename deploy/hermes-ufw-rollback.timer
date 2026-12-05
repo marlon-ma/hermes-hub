@@ -1,0 +1,7 @@
+[Unit]
+Description=Disable UFW five minutes after an unverified change
+
+[Timer]
+OnActiveSec=5min
+AccuracySec=1s
+Unit=hermes-ufw-rollback.service

@@ -1,0 +1,105 @@
+# Target end-state after the cutover in docs/STAGING_RUNBOOK.md:
+#   hermes.example.com        -> hermes-hub.service      (:3000)  PRODUCTION
+#   hermes-test.example.com -> hermes-hub-test.service (:3001)  STAGING
+# Both blocks live in the same /etc/caddy/Caddyfile on the pilot droplet.
+
+# Hardening: reject unknown hosts (public-IP scans, stale DNS) instead of
+# 308-redirecting them. Keeps scanner noise out of the upstream and avoids
+# leaking that this IP hosts anything at all.
+{
+	respond 404
+}
+
+hermes.example.com {
+  log {
+    output file /var/log/caddy/saad-access.log {
+      roll_size 10MiB
+      roll_keep 3
+    }
+    format filter {
+      wrap json
+      fields {
+        request>headers>Cookie delete
+        request>headers>Authorization delete
+        # The office3d embed hands the runtime-control token to the iframe as
+        # ?hubToken=... on the first request. Keep that bearer out of the logs.
+        request>uri query {
+          delete hubToken
+        }
+      }
+    }
+  }
+
+  encode zstd gzip
+
+  # 3D office (hermes-office3d.service). Must come before the catch-all;
+  # handle blocks are mutually exclusive and match in order. WebSocket
+  # upgrade (/office3d/api/gateway/ws) passes through reverse_proxy
+  # automatically — no extra config needed.
+  # `handle` takes ONE matcher token, so the two paths need a named matcher —
+  # `handle /office3d /office3d/*` fails to parse ("Wrong argument count").
+  @office3d path /office3d /office3d/*
+  handle @office3d {
+    reverse_proxy 127.0.0.1:3002 {
+      flush_interval -1
+    }
+  }
+
+  handle {
+    reverse_proxy 127.0.0.1:3000 {
+      flush_interval -1
+    }
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+}
+
+# Staging: identical shape, its own log file, port 3001. Kept deliberately
+# boring — staging exists to catch schema/env/wiring drift, not to differ.
+hermes-test.example.com {
+  log {
+    output file /var/log/caddy/saad-test-access.log {
+      roll_size 10MiB
+      roll_keep 3
+    }
+    format filter {
+      wrap json
+      fields {
+        request>headers>Cookie delete
+        request>headers>Authorization delete
+        # The office3d embed hands the runtime-control token to the iframe as
+        # ?hubToken=... on the first request. Keep that bearer out of the logs.
+        request>uri query {
+          delete hubToken
+        }
+      }
+    }
+  }
+
+  encode zstd gzip
+
+  # Staging office3d is optional — deploy a second claw3d instance on 3004
+  # if you need to test it; otherwise this route just 502s.
+  @office3d path /office3d /office3d/*
+  handle @office3d {
+    reverse_proxy 127.0.0.1:3004 {
+      flush_interval -1
+    }
+  }
+
+  handle {
+    reverse_proxy 127.0.0.1:3001 {
+      flush_interval -1
+    }
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+}

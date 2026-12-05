@@ -1,0 +1,134 @@
+/* Composio app directory (/connections behind HERMES_COMPOSIO_ENABLED) —
+   the view tablist stays on .workspace-filters (e2e locator), rows are .ui-tile
+   in a .ui-well; this file adds only what the directory needs on top of
+   connectors.css. No 1px rules anywhere. */
+@layer components {
+  /* View tabs on the left, the one primary action on the right, both 44px and centred
+     on the same line; the strip sits on a well so it reads as one control. */
+  .connector-tabs-row { justify-content: space-between; align-items: center; gap: 12px; }
+  .connector-tabs-row .primary-button { flex: none; }
+  /* Overview strip: a count that is still loading shows a tonal bar; in error it dims. */
+  .connector-overview[aria-busy="true"] .ui-stat-value, .connector-overview[data-state="error"] .ui-stat-value { color: var(--ink-faint); }
+  .connector-overview[data-state="error"] .ui-stat { opacity: .7; }
+
+  /* Discover toolbar: search on its own line, category chips follow underneath. */
+  .connector-directory-toolbar { gap: 10px 12px; }
+  .connector-directory-toolbar > .ui-search { flex: 1 1 100%; max-width: 460px; }
+  .connector-directory-count { margin: 0; }
+  /* Category chips are a secondary filter under the search: compact, not 44px tall.
+     "+N more" is the last chip in the same group, so it never floats on its own line. */
+
+  /* Toolkit rows are whole-row buttons (a .ui-tile); muted for blocked / coming soon. */
+  .connector-toolkit-row[data-muted="true"] .connector-account-hint { color: var(--ink-faint); }
+  .connector-toolkit-row .connector-chevron { color: var(--ink-faint); transition: transform 140ms var(--ease-out); }
+  .connector-toolkit-row:hover .connector-chevron { transform: translateX(2px); color: var(--ink-soft); }
+
+  /* Letter glyph for toolkits without a bundled brand mark. */
+  .connector-toolkit-glyph { color: var(--accent-deep); font-family: var(--font-display); font-size: 17px; font-weight: var(--weight-bold); }
+
+  /* Capability / review badges are .ui-pill; amber (approval) has no token tone. */
+  .connector-badges { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .connector-badge { min-height: 22px; padding: 0 8px; }
+  .connector-badge[data-kind="approval"] { background: rgba(201, 138, 45, 0.14); color: #a06a1c; }
+  [data-theme="dark"] .connector-badge[data-kind="approval"] { background: rgba(224, 168, 74, 0.18); color: #e0a84a; }
+
+  /* Text buttons inside connection surfaces ("View app", "Try again", "Clear search"). */
+  .connector-workspace .text-button, .connector-drawer .text-button, .connector-provider .text-button {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin: -4px -2px; padding: 4px 8px;
+    border: 0; border-radius: 8px; background: transparent;
+    color: var(--accent-ink); font: inherit; font-size: var(--text-xs); font-weight: var(--weight-bold);
+    cursor: pointer; white-space: nowrap;
+    transition: background 140ms var(--ease-out);
+  }
+  .connector-workspace .text-button:hover, .connector-drawer .text-button:hover, .connector-provider .text-button:hover { background: var(--accent-soft); }
+  .connector-workspace .text-button:disabled, .connector-drawer .text-button:disabled, .connector-provider .text-button:disabled { opacity: .55; cursor: default; }
+  .ui-band .text-button { margin: -8px -6px; min-height: 36px; padding: 0 10px; }
+
+  /* Accessible switch (automations + drawer recipes): tonal track, floating knob. */
+  .connector-switch {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface-hover);
+    cursor: pointer;
+    transition: background 180ms var(--ease-out);
+  }
+  .connector-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(31, 30, 29, 0.18);
+    transition: transform 180ms var(--ease-out);
+  }
+  .connector-switch[aria-checked="true"] { background: var(--accent); }
+  .connector-switch[aria-checked="true"]::after { transform: translateX(16px); }
+  .connector-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .connector-switch:disabled { cursor: not-allowed; opacity: 0.5; }
+  @media (prefers-reduced-motion: reduce) {
+    .connector-switch, .connector-switch::after { transition: none; }
+  }
+
+  /* App detail drawer: right sheet on desktop, full-height on small screens.
+     Sections separate by whitespace; lists sit in wells. */
+  .connector-drawer {
+    left: auto;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: min(460px, 100vw);
+    max-width: min(460px, 100vw);
+    max-height: 100vh;
+    overflow-y: auto;
+    border-radius: 0;
+    transform: none;
+    animation: connector-drawer-in 240ms var(--ease-out);
+  }
+  .connector-drawer-header { display: flex; align-items: flex-start; gap: 12px; }
+  .connector-drawer-header .connector-drawer-heading { flex: 1; min-width: 0; display: grid; gap: 4px; }
+  .connector-drawer-heading .connector-badges { margin-top: 4px; }
+  .connector-drawer-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: var(--weight-bold); letter-spacing: -0.02em; }
+  .connector-drawer-section { display: grid; gap: 10px; }
+  .connector-drawer-section .ui-section-head { margin: 0; }
+  .connector-drawer-section > p { margin: 0; }
+  /* An empty section states its emptiness on a well, like the lists it stands in for. */
+  .connector-drawer-empty { padding: 12px 14px; border-radius: 12px; background: var(--well); color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.55; }
+  .connector-drawer-loading { display: inline-flex; align-items: center; gap: 6px; }
+  /* The one action stays reachable while the sheet scrolls: a sticky footer on the
+     panel surface, bleeding into the drawer padding. */
+  .connector-drawer-footer { position: sticky; bottom: 0; margin: auto -24px -24px; padding: 14px 24px 24px; background: linear-gradient(to bottom, transparent, var(--surface) 14px); }
+  .connector-drawer-footer .primary-button { width: 100%; }
+  .connector-recipe-fields { color: var(--ink-faint); font-size: var(--text-2xs); overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: reduce) {
+    .connector-drawer { animation: none; }
+  }
+}
+
+@keyframes connector-drawer-in {
+  from { opacity: 0; transform: translateX(14px); }
+}
+
+/* The shared .workspace-filters strip is unlayered, so these overrides must be too
+   (a layered rule would lose to it regardless of specificity). */
+.connector-tabs-row .workspace-filters { min-width: 0; gap: 2px; padding: 4px; border-radius: 12px; background: var(--well); }
+.connector-tabs-row .workspace-filters > button { min-height: 36px; padding: 0 14px; border-radius: 9px; font-size: var(--text-sm); }
+.connector-tabs-row .workspace-filters > button:hover:not([aria-selected="true"]) { background: var(--surface); color: var(--ink); }
+.connector-tabs-row .workspace-filters > [aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--ring), 0 1px 2px rgba(31, 30, 29, 0.06); }
+/* Category chips: a secondary filter under the search — compact, not 44px tall. */
+.connector-directory-toolbar .workspace-filters { flex: 1 1 100%; gap: 4px; }
+.connector-directory-toolbar .workspace-filters > button { min-height: 32px; padding: 5px 11px; border-radius: 9px; font-size: var(--text-xs); }
+.connector-directory-toolbar .workspace-filters > .connector-category-more { margin: 0; padding: 5px 9px; color: var(--accent-ink); }
+.connector-directory-toolbar .workspace-filters > .connector-category-more:hover { background: var(--accent-soft); color: var(--accent-ink); }
+@media (max-width: 640px) { .connector-tabs-row .workspace-filters > button { min-height: 36px; } }

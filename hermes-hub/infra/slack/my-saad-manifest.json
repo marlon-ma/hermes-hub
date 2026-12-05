@@ -1,0 +1,76 @@
+{
+  "display_information": {
+    "name": "My Saad",
+    "description": "Your private Hawala Super Agent and subagent manager",
+    "background_color": "#332c28"
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false
+    },
+    "bot_user": {
+      "display_name": "My Saad",
+      "always_online": true
+    },
+    "agent_view": {
+      "agent_description": "Your private Hawala Super Agent. DM a task to start; each top-level message opens its own thread. In channels, @mention My Saad and your own agent answers under your byline."
+    }
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://hermes-test.example.com/api/personal/connections/slack/callback"
+    ],
+    "scopes": {
+      "bot": [
+        "app_mentions:read",
+        "assistant:write",
+        "channels:history",
+        "channels:read",
+        "chat:write",
+        "chat:write.customize",
+        "chat:write.public",
+        "files:read",
+        "files:write",
+        "groups:history",
+        "groups:read",
+        "groups:write",
+        "im:history",
+        "im:read",
+        "im:write",
+        "mpim:history",
+        "mpim:read",
+        "mpim:write",
+        "reactions:read",
+        "reactions:write",
+        "team:read",
+        "users:read",
+        "users:read.email"
+      ],
+      "user": [
+        "openid",
+        "profile",
+        "email"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://hermes-test.example.com/api/slack/personal/events",
+      "bot_events": [
+        "app_context_changed",
+        "app_home_opened",
+        "app_mention",
+        "message.im"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://hermes-test.example.com/api/slack/personal/interactions"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

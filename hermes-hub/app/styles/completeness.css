@@ -1,0 +1,76 @@
+/* Styles for the completeness-sweep surfaces: Takeout ("Your data"), the
+ * shelved Computers page, shared-project phase-2 chrome (receipts, tombstone,
+ * fork), the demo walkthrough, and the celebration micro-moments.
+ * Kept in one file so the sweep's additions never collide with pages.css.
+ *
+ * Direction discipline (docs/I18N_READINESS.md): logical properties only —
+ * margin-inline, padding-inline, inset-inline — so dir="rtl" flips for free. */
+
+@layer components {
+  /* ── Takeout / export card ─────────────────────────────────────────── */
+  .export-card { display: flex; flex-direction: column; gap: 12px; }
+  .export-card h2 { font-size: 17px; }
+  .export-card p { color: var(--text-secondary, inherit); font-size: 13.5px; }
+  .export-progress { align-items: center; display: flex; font-size: 13px; gap: 8px; }
+  .export-ready { align-items: center; display: flex; gap: 12px; }
+  .export-ready > div { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+  .export-ready small { opacity: 0.75; }
+  .export-passphrase { align-items: flex-start; background: var(--well); border: 0; border-radius: 12px; display: flex; gap: 10px; padding: 12px 14px; }
+  .export-passphrase > div { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
+  .export-passphrase code { font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+  .export-passphrase small { opacity: 0.7; }
+  .export-passphrase small code { font-size: var(--text-2xs); }
+  .export-request { align-self: flex-start; }
+  .export-note { font-size: 13px; opacity: 0.8; }
+  .export-policy { opacity: 0.65; }
+
+  /* ── Shelved Computers page ────────────────────────────────────────── */
+  .companion-shelved { align-items: center; display: flex; flex-direction: column; gap: 10px; margin-inline: auto; max-width: 460px; padding-block: 40px; text-align: center; }
+  .companion-shelved h2 { font-size: 20px; }
+  .companion-shelved p { font-size: 13.5px; opacity: 0.85; }
+  .companion-shelved .companion-note { font-size: 12px; opacity: 0.65; }
+
+  /* ── Shared projects phase 2 ───────────────────────────────────────── */
+  .share-grant-row .share-grant-receipt { font-size: var(--text-xs); margin-inline-start: auto; opacity: 0.65; white-space: nowrap; }
+  .share-footer-state { font-size: 12px; opacity: 0.7; }
+  .project-tombstone { align-items: center; display: flex; flex-direction: column; gap: 10px; margin-inline: auto; max-width: 420px; padding-block: 48px; text-align: center; }
+  .project-tombstone p { font-size: 13.5px; opacity: 0.8; }
+  .shared-project-actions { align-items: center; display: flex; gap: 10px; margin-block-start: 10px; }
+  .shared-project-fork-note { font-size: 12px; opacity: 0.65; }
+
+  /* ── Celebration micro-moments ─────────────────────────────────────── */
+  .celebration-card { align-items: center; display: flex; flex-direction: column; gap: 8px; padding: 18px; text-align: center; }
+  .celebration-card strong { font-size: 15px; }
+  .celebration-card small { opacity: 0.75; }
+  .celebration-pop { animation: celebration-scale-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  @keyframes celebration-scale-in {
+    from { opacity: 0; transform: scale(0.86); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .celebration-pop { animation: none; }
+  }
+
+  /* ── Demo walkthrough ──────────────────────────────────────────────── */
+  .demo-shell { margin-inline: auto; max-width: 880px; padding: 20px; padding-block-end: 64px; }
+  .demo-banner { align-items: center; background: var(--accent-soft); border: 0; border-radius: 999px; color: var(--accent-ink); display: flex; font-size: var(--text-xs); gap: 8px; justify-content: center; margin-block-end: 24px; padding: 8px 16px; }
+  .demo-hero { align-items: center; display: flex; flex-direction: column; gap: 8px; padding-block: 24px; text-align: center; }
+  .demo-hero h1 { font-size: 26px; }
+  .demo-hero p { max-width: 560px; opacity: 0.85; }
+  .demo-section { margin-block-start: 32px; }
+  .demo-section > h2 { font-size: 15px; margin-block-end: 4px; }
+  .demo-section > .demo-section-sub { font-size: 13px; margin-block-end: 12px; opacity: 0.7; }
+  .demo-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .demo-tile { background: var(--surface); border: 0; border-radius: 14px; box-shadow: var(--ring), var(--shadow-panel); display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; }
+  .demo-tile strong { font-size: 14px; }
+  .demo-tile small { opacity: 0.7; }
+  .demo-tile .demo-tile-meta { font-size: 12px; margin-block-start: auto; opacity: 0.6; }
+  .demo-transcript { background: var(--well); border: 0; border-radius: 16px; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+  .demo-turn { display: flex; flex-direction: column; gap: 4px; }
+  .demo-turn[data-role="user"] { align-items: flex-end; }
+  .demo-turn span { font-size: var(--text-2xs); opacity: 0.6; text-transform: uppercase; }
+  .demo-turn p { border-radius: 10px; font-size: 13.5px; max-width: 60ch; padding: 10px 12px; white-space: pre-wrap; }
+  .demo-turn[data-role="user"] p { background: color-mix(in oklab, currentColor 10%, transparent); }
+  .demo-turn[data-role="assistant"] p { background: var(--surface); border: 0; box-shadow: var(--ring); }
+  .demo-foot { font-size: 12.5px; margin-block-start: 40px; opacity: 0.65; text-align: center; }
+}

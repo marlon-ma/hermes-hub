@@ -1,0 +1,26 @@
+/* Lock the cascade layer order up front so it's independent of import order. */
+@layer reset, theme, base, components, utilities;
+
+@import "./styles/tokens.css";
+@import "./styles/base.css";
+@import "./styles/ui.css";
+@import "./styles/shell.css";
+@import "./styles/chat.css";
+@import "./styles/components.css";
+@import "./styles/pages.css";
+@import "./styles/connectors.css";
+@import "./styles/composio.css";
+@import "./styles/job-hunt.css";
+@import "./styles/completeness.css";
+
+@import "./styles/tasks-experience.css";
+@import "./styles/workspace-design.css";
+
+/* Per-area rules (tonal redesign 2026-09-06). Keep these after pages.css so they win ties. */
+@import "./styles/areas/tasks.css";
+@import "./styles/areas/support.css";
+@import "./styles/areas/agents.css";
+@import "./styles/areas/manage.css";
+@import "./styles/areas/memory.css";
+@import "./styles/areas/system.css";
+@import "./styles/areas/chat.css";

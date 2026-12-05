@@ -1,0 +1,36 @@
+# hermes-runtime-reconciler — converges each runtime to the expected state
+# (provisioning helpers, the Composio CLI, skills) so a runtime built before
+# those steps existed still heals itself. Deterministic, credential-free,
+# DRY_RUN by default (--apply turns repairs on). The doctor handles wedged
+# containers; this handles drifted volume content.
+#
+# Runs as root because it drives the hermes user's rootless docker and may
+# run ensure-legacy-skills-disabled.py against the runtime data dirs. It
+# never reads .env/token contents.
+#
+# Alerts need /root/.hermes-alert.env (OPS_SLACK_CHANNEL_ID +
+# MY_SAAD_SLACK_BOT_TOKEN). Test first:
+#   hermes-runtime-reconciler --runtime <container>    # dry-run
+#   hermes-runtime-reconciler --apply --runtime <container>
+[Unit]
+Description=Hermes runtime reconciler (converges runtimes to desired state)
+After=network-online.target docker.service
+Wants=network-online.target
+
+# systemd reads StartLimit*/OnFailure from [Unit]; in [Service] they are ignored
+# with a warning (seen on the droplet 2026-09-04), so the cap and the alert never applied.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+OnFailure=hermes-alert@%n.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/root/.hermes-alert.env
+Environment=RECONCILE_INTERVAL_SECONDS=300
+ExecStart=/usr/local/sbin/hermes-runtime-reconciler --apply --interval 300
+Restart=always
+RestartSec=15
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

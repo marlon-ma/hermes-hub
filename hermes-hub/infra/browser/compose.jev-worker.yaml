@@ -1,0 +1,12 @@
+# Overlay on compose.browser.yaml. This explicit shared bridge gives the
+# worker a reachable model-gateway DNS name without exposing a host port.
+services:
+  browser-worker:
+    environment:
+      MODEL_GATEWAY_BASE_URL: http://model-gateway:8787
+    networks:
+      - browser-model-gateway
+networks:
+  browser-model-gateway:
+    external: true
+    name: hermes-browser-model-gateway

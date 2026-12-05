@@ -1,0 +1,37 @@
+name: hawala-jev
+version: 0.1.0
+description: Bounded System One decisions (TypeSafe Jev) as explicit tools plus an opt-in approval gate; advisory only, never an authorization.
+manifest_version: 2
+config_schema:
+  model:
+    type: str
+    default: jev-latest
+    description: Jev model alias or pinned version id.
+  endpoint:
+    type: str
+    default: ""
+    description: Override the System One endpoint (defaults to TypeSafe direct when TYPESAFE_API_KEY is set, else the Hawala model gateway).
+  timeout_seconds:
+    type: float
+    default: 8.0
+    description: Per-request network timeout for tool calls, clamped to 1-60 seconds.
+  review_threshold:
+    type: float
+    default: 0.6
+    description: Choice/score answers below this confidence are flagged needs_review.
+  gate_mode:
+    type: str
+    default: "off"
+    description: pre_tool_call gate mode - off, advisory (receipt only) or approval (escalate to the Hermes approval gate).
+  gate_tools:
+    type: list
+    default: [terminal, execute_code, write_file, patch, delete_file, send_message]
+    description: Tool names the gate evaluates; every other tool is passed through untouched.
+  gate_threshold:
+    type: float
+    default: 0.8
+    description: Noul probability at or above which a gated call is escalated (approval) or recorded (advisory).
+  gate_timeout_seconds:
+    type: float
+    default: 3.0
+    description: Gate request timeout; a timeout fails open to the host.

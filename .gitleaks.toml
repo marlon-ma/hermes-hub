@@ -1,0 +1,13 @@
+# Test fixtures deliberately contain token-shaped strings so the redaction and
+# secret-detection code has something to catch. None of them are live.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Token-shaped test fixtures"
+paths = [
+  '''(^|/)tests?/''',
+  '''\.test\.(ts|tsx|mjs)$''',
+  '''(^|/)test_[^/]+\.py$''',
+  '''hermes-hub/lib/hermes/preview-fixtures\.ts$''',
+]

@@ -1,0 +1,159 @@
+/* Chat surface additions from the P-sweep: paste/drop overlay, rail search,
+   message-level actions, honest jump pill, reasoning disclosure, voice, and
+   the full-frame history skeleton. Imported by components/chat-hub.tsx (App
+   Router allows global CSS from any module); everything sits in the same
+   `components` cascade layer as chat.css so the locked layer order applies. */
+@layer components {
+  /* ---------- Drag-and-drop images ---------- */
+  .hermes-chat { position: relative; }
+  .composer-drop-overlay {
+    position: absolute; z-index: 8; inset: 8px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; pointer-events: none;
+    border: 0; border-radius: 18px; box-shadow: 0 0 0 2px var(--accent);
+    background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
+    color: var(--accent-ink); font-size: 14px; font-weight: 700;
+    animation: drop-overlay-in 120ms var(--ease-out);
+  }
+  @keyframes drop-overlay-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .composer-drop-overlay { animation: none; }
+  }
+
+  /* ---------- Rail search + source filter ---------- */
+  .conversation-search { position: relative; margin: 0 0 6px; }
+  .conversation-search > svg {
+    position: absolute; top: 50%; left: 11px; transform: translateY(-50%);
+    color: var(--ink-faint); pointer-events: none;
+  }
+  .conversation-search input {
+    width: 100%; min-height: 44px; padding: 0 30px 0 32px; border: 0;
+    border-radius: 11px; background: var(--surface); color: var(--ink);
+    font: inherit; font-size: 13px; outline: 0; box-shadow: var(--ring);
+    transition: box-shadow 150ms var(--ease-out);
+  }
+  .conversation-search input::placeholder { color: var(--ink-faint); }
+  /* The rail draws its own clear button; the native one would double it. */
+  .conversation-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+  .conversation-search input:focus-visible { box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--focus); }
+  .conversation-search-clear {
+    position: absolute; top: 50%; right: 5px; transform: translateY(-50%);
+    width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px;
+    background: transparent; color: var(--ink-faint); cursor: pointer;
+  }
+  .conversation-search-clear:hover { background: var(--tile-hover); color: var(--ink); }
+  .conversation-filter-chips { display: flex; gap: 5px; margin: 0 0 8px; }
+  .conversation-filter-chip {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px;
+    border: 0; border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--ring);
+    color: var(--ink-soft); cursor: pointer; font-size: var(--text-2xs); font-weight: 700;
+    transition: background 150ms var(--ease-out), box-shadow 150ms var(--ease-out), color 150ms var(--ease-out);
+  }
+  .conversation-filter-chip:hover { box-shadow: var(--ring-strong); color: var(--ink); }
+  .conversation-filter-chip[data-active="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; }
+  .conversation-search-count { padding: 6px 12px 4px; color: var(--ink-faint); font-size: var(--text-2xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  /* Room for the third row action (Export) — beats chat.css's 64px via the
+     extra ancestor in the selector, independent of stylesheet order. */
+  .chat-hub .conversation-row .conversation-item { padding-right: 96px; }
+  .conversation-search-empty { flex-direction: column; align-items: flex-start; }
+  .conversation-search-empty span { overflow-wrap: anywhere; }
+  .conversation-search-empty .soft-button { align-self: flex-start; }
+
+  /* ---------- Message-level actions ---------- */
+  .chat-message[data-role="user"] .message-actions { justify-content: flex-end; }
+  .retry-chip {
+    display: inline-flex; align-items: center; margin-bottom: 4px; padding: 2px 8px;
+    border: 0; border-radius: var(--radius-pill); background: var(--well);
+    color: var(--ink-faint); font-size: var(--text-2xs); font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .message-action-button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+  /* Composer chip while an old message is loaded for editing. */
+  .composer-editing-note {
+    display: flex; align-items: center; gap: 7px; width: fit-content; padding: 3px 6px 3px 10px;
+    border: 0; border-radius: var(--radius-pill); background: var(--well);
+    color: var(--ink-soft); font-size: 12px;
+  }
+  .composer-editing-note button {
+    display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%;
+    background: transparent; color: var(--ink-faint); cursor: pointer;
+  }
+  .composer-editing-note button:hover { background: var(--tile-hover); color: var(--ink); }
+
+  /* ---------- Honest jump pill ---------- */
+  .jump-to-latest[data-fresh="false"] { color: var(--ink-soft); font-weight: 500; }
+  .jump-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+  /* ---------- Reasoning disclosure (F12 slice) ---------- */
+  .reasoning-disclosure { margin: 0 0 8px; }
+  .reasoning-toggle {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 2px 9px;
+    border: 0; border-radius: var(--radius-pill); background: var(--well);
+    color: var(--ink-faint); cursor: pointer; font-size: var(--text-2xs); font-weight: 700;
+    transition: background 150ms var(--ease-out), color 150ms var(--ease-out);
+  }
+  .reasoning-toggle:hover { background: var(--surface-hover); color: var(--ink); }
+  /* Thoughts sit on a well, not behind a left bar. */
+  .reasoning-body {
+    margin: 6px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--well);
+    color: var(--ink-faint); font-size: var(--text-xs); line-height: 1.55; white-space: pre-wrap;
+    overflow-wrap: anywhere; max-height: 260px; overflow-y: auto;
+  }
+  .tool-timeline-list li[data-failed="true"] span,
+  .tool-timeline-list li[data-failed="true"] em { color: var(--attention); }
+
+  /* ---------- Composer tool groups (voice buttons share the side columns) ---------- */
+  .composer-input-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .composer-tools-left, .composer-tools-right { display: flex; align-items: flex-end; }
+  .composer-tools-right { align-self: center; align-items: center; gap: 2px; }
+  .composer-voice[data-recording="true"] {
+    color: var(--attention);
+    animation: voice-pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes voice-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @media (prefers-reduced-motion: reduce) {
+    .composer-voice[data-recording="true"] { animation: none; }
+  }
+  .composer-speak[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
+  .composer-goal { width: auto; gap: 5px; padding-inline: 8px; font-size: var(--text-2xs); font-weight: 700; }
+  .composer-goal[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
+  @media (max-width: 520px) { .composer-goal span { display: none; } .composer-goal { width: 32px; padding-inline: 0; } }
+
+  /* ---------- Full-frame history skeleton ---------- */
+  .chat-skeleton-frame .runtime-line {
+    width: min(100%, 760px); flex: none; align-self: center; margin: 8px 0 0;
+    display: inline-flex; align-items: center; gap: 6px; color: var(--ink-faint); font-size: 12px;
+  }
+
+  /* ---------- Header model switcher ---------- */
+  .chat-model-switch { position: relative; flex: none; }
+  .chat-model-switch-button {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
+    border: 0; border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--ring);
+    color: var(--ink-soft); cursor: pointer; font-size: 12px; font-weight: 700;
+    transition: box-shadow 150ms var(--ease-out), color 150ms var(--ease-out), background 150ms var(--ease-out);
+  }
+  .chat-model-switch-button:hover { box-shadow: var(--ring-strong); color: var(--ink); }
+  .chat-model-switch-button[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; }
+  .chat-model-switch-caret { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .chat-model-switch-menu {
+    position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; min-width: 250px;
+    display: grid; gap: 2px; padding: 6px; border: 0;
+    border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--ring-strong), var(--shadow-float);
+  }
+  .chat-model-switch-item {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent;
+    color: var(--ink); cursor: pointer; font-size: var(--text-sm); font-weight: 700; text-align: left;
+  }
+  .chat-model-switch-item:hover { background: var(--tile-hover); }
+  .chat-model-switch-item[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+  .chat-model-switch-item small { flex: none; color: var(--ink-faint); font-size: var(--text-2xs); font-weight: 400; }
+  .chat-model-switch-group { display: grid; gap: 2px; margin-top: 4px; }
+  .chat-model-switch-group-label {
+    padding: 4px 10px 2px; color: var(--ink-faint); font-size: var(--text-2xs); font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  @media (max-width: 640px) {
+    .chat-model-switch-menu { right: -10px; }
+  }
+}

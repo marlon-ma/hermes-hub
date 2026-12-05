@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SQL="${1:-}"
+if [ -z "$SQL" ]; then
+  echo "usage: hawala-sql-read 'select ...'"
+  exit 1
+fi
+
+SQL_TRIMMED="$(printf '%s' "$SQL" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+SQL_LOWER="$(printf '%s' "$SQL_TRIMMED" | tr '[:upper:]' '[:lower:]')"
+
+if [[ ! "$SQL_LOWER" =~ ^(select|with)[[:space:]] ]]; then
+  echo "blocked: only SELECT/WITH queries are allowed"
+  exit 1
+fi
+
+if [[ "$SQL_LOWER" =~ [[:space:]](insert|update|delete|alter|drop|create|grant|revoke|truncate|copy|comment|refresh|merge|call|vacuum|analyze)[[:space:]] ]]; then
+  echo "blocked: read-only queries only"
+  exit 1
+fi
+
+if [ -z "${HAWALA_REPLICA_URL:-}" ]; then
+  echo "blocked: HAWALA_REPLICA_URL is not set"
+  exit 1
+fi
+
+HAS_LIMIT=0
+if [[ "$SQL_LOWER" =~ [[:space:]]limit[[:space:]][0-9]+([[:space:]]*;)?$ ]]; then
+  HAS_LIMIT=1
+fi
+
+FINAL_SQL="$SQL_TRIMMED"
+if [ "$HAS_LIMIT" -eq 0 ]; then
+  FINAL_SQL="${SQL_TRIMMED%;} LIMIT 200;"
+fi
+
+# Serialize local Hawala analytics reads so cron jobs/agents on this host do not
+# stampede the Supabase replica role and exhaust claw_ai_reader connections.
+LOCK_FILE="/tmp/hawala-sql-read.lock"
+RUNNER="/tmp/hawala-sql-read-runner.$$"
+cat > "$RUNNER" <<'EOS'
+#!/usr/bin/env bash
+set -euo pipefail
+URL="$1"
+SQL="$2"
+# Retry transient Supabase connection exhaustion. Keep failures honest, but avoid
+# dropping scheduled analytics because several jobs woke up together.
+delays=(0 3 7 15 30)
+last_out=""
+last_code=0
+for delay in "${delays[@]}"; do
+  if [ "$delay" -gt 0 ]; then sleep "$delay"; fi
+  set +e
+  app_name="hawala-sql-read:${PPID}:$$"
+  out="$(PGCONNECT_TIMEOUT=8 PGAPPNAME="$app_name" psql "$URL" \
+    --no-psqlrc \
+    -v ON_ERROR_STOP=1 \
+    -P pager=off \
+    -c "set statement_timeout='30s'; set idle_session_timeout='60s'; set idle_in_transaction_session_timeout='30s'; set default_transaction_read_only=on; $SQL" 2>&1)"
+  code=$?
+  set -e
+  if [ "$code" -eq 0 ]; then
+    printf '%s\n' "$out"
+    exit 0
+  fi
+  last_out="$out"
+  last_code="$code"
+  if ! printf '%s' "$out" | grep -q 'too many connections'; then
+    printf '%s\n' "$out" >&2
+    exit "$code"
+  fi
+done
+printf '%s\n' "$last_out" >&2
+exit "$last_code"
+EOS
+chmod 700 "$RUNNER"
+trap 'rm -f "$RUNNER"' EXIT
+
+exec flock -w 120 "$LOCK_FILE" "$RUNNER" "$HAWALA_REPLICA_URL" "$FINAL_SQL"

@@ -1,0 +1,36 @@
+[Unit]
+Description=Hermes Office Adapter (Claw3D multi-tenant WS gateway)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes/office3d/current
+# office3d.env carries the secrets and flags (values in EnvironmentFile
+# override Environment= defaults below):
+#   OFFICE_GATEWAY_SECRET, HERMES_RUNTIME_TARGETS_FILE, OFFICE_ADAPTER_PORT
+#   OFFICE_UNIFIED=1            enables the tasks.* kanban-bridge proxy
+#   HERMES_HUB_BRIDGE_TOKEN     shared bearer for the runtime-worker bridge
+#                               (same value the worker's kanban bridge checks)
+EnvironmentFile=/home/hermes/.config/hermes-hub/office3d.env
+Environment=NODE_ENV=production
+# Runtime-worker kanban bridge (loopback). Override in office3d.env if the
+# worker's HERMES_KANBAN_BRIDGE_PORT differs from the 8788 default.
+Environment=HERMES_BRIDGE_URL=http://127.0.0.1:8788
+# Binds 127.0.0.1:18790 (OFFICE_ADAPTER_PORT from the env file).
+ExecStart=/home/hermes/.hermes/node/bin/node server/hub-office-adapter.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ProtectSystem=full
+# Per-user adapter state (OFFICE_STATE_DIR).
+ReadWritePaths=/home/hermes/.hermes-hub/office3d
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

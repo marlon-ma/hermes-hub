@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Post a Slack alert to #saad-ops when a Hermes systemd unit fails.
+
+Invoked by hermes-alert@.service as `hermes-alert <unit>` from an OnFailure= hook.
+stdlib only. Credential-safe: the bot token and channel id live in a 0600 root env
+file, and the journal tail is scrubbed of token=/key=/password= values before send.
+An alert failure is swallowed — it must never cascade into the failure it reports.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+
+ENV_FILE = os.environ.get("HERMES_ALERT_ENV", "/root/.hermes-alert.env")
+SECRET = re.compile(r"(token|key|password)=[^ ]*", re.IGNORECASE)
+
+
+def load_env(path):
+    env = {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                env[key.strip()] = value.strip().strip('"').strip("'")
+    except FileNotFoundError:
+        pass
+    return env
+
+
+def sanitize(text):
+    return SECRET.sub(lambda match: match.group(1) + "=<set>", text)
+
+
+def journal_tail(unit, lines=5):
+    try:
+        result = subprocess.run(
+            ["journalctl", "-u", unit, "-n", str(lines), "--no-pager", "-o", "cat"],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        return sanitize(result.stdout.strip())
+    except Exception:
+        return ""
+
+
+def main():
+    unit = sys.argv[1] if len(sys.argv) > 1 else "unknown-unit"
+    env = load_env(ENV_FILE)
+    token = env.get("MY_SAAD_SLACK_BOT_TOKEN") or os.environ.get("MY_SAAD_SLACK_BOT_TOKEN", "")
+    channel = env.get("OPS_SLACK_CHANNEL_ID") or os.environ.get("OPS_SLACK_CHANNEL_ID", "")
+    if not token or not channel:
+        print("hermes-alert: no token/channel configured; skipping", file=sys.stderr)
+        return 0
+
+    host = os.uname().nodename
+    text = f":rotating_light: *{unit}* failed on {host}"
+    tail = journal_tail(unit)
+    if tail:
+        text += "\n```\n" + tail[:2500] + "\n```"
+
+    payload = json.dumps({"channel": channel, "text": text}).encode("utf-8")
+    request = urllib.request.Request(
+        "https://slack.com/api/chat.postMessage",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=utf-8",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            body = json.loads(response.read())
+            if not body.get("ok"):
+                print(f"hermes-alert: slack error {body.get('error')}", file=sys.stderr)
+    except Exception as exc:
+        print(f"hermes-alert: post failed: {exc}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

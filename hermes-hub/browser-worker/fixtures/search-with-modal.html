@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Browser search fixture</title>
+<style>body{font:18px system-ui;padding:32px}label{display:block;margin:16px}dialog{padding:32px}dialog::backdrop{background:#0008}</style>
+<h1>Find a stay</h1>
+<form action="/results" method="get">
+  <label>Where <input name="destination" placeholder="Search destinations" required></label>
+  <label>Check in <input type="date" name="checkin" required></label>
+  <label>Check out <input type="date" name="checkout" required></label>
+  <label>Adults <select name="adults"><option value="1">1 adult</option><option value="2">2 adults</option></select></label>
+  <label><input type="checkbox" name="parking"> Parking</label>
+  <label><input type="radio" name="type" value="home"> Entire home</label>
+  <input type="hidden" value="hidden-secret-do-not-observe">
+  <button type="submit">Search</button>
+</form>
+<dialog aria-label="Travel tip"><p>Choose your dates to see available stays.</p><button type="button" onclick="this.closest('dialog').close()">Got it</button></dialog>
+<script>
+const mode = new URLSearchParams(location.search).get('modal');
+const dialog = document.querySelector('dialog');
+if (mode === 'login') { dialog.setAttribute('aria-label','Sign in'); dialog.innerHTML = '<p>Sign in to continue</p><label>Password <input type="password" value="private-password"></label><button>Close</button>'; }
+if (mode === 'unknown') { dialog.setAttribute('aria-label','Important choice'); dialog.innerHTML = '<p>Choose an option to continue</p><button>Accept</button>'; }
+if (mode !== 'none') setTimeout(() => dialog.showModal(), mode === 'delayed' ? 60 : 0);
+window.clickCount = 0;
+document.querySelector('[name=destination]').addEventListener('click', () => window.clickCount++);
+</script></html>

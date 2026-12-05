@@ -1,0 +1,15 @@
+[Unit]
+Description=Nightly consistent snapshot of Hermes runtime state
+Documentation=file:///home/hermes/hermes-hub/deploy/README.md
+Wants=network-online.target
+After=network-online.target
+# A failed backup is one of the few events that must page: it is the only
+# irreversible failure mode in the audit.
+OnFailure=hermes-alert@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hermes-backup.sh
+# Backups are never urgent; stay out of the way of live serving on the 4GB box.
+Nice=10
+IOSchedulingClass=idle

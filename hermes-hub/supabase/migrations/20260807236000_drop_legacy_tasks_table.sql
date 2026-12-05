@@ -1,0 +1,42 @@
+-- Migration 42, part 2: drop the legacy public.tasks table (deferred).
+--
+-- Split out of 20260807235000 on purpose — see that file's header for the
+-- full context. Short version: 20260807235000 already detached every FK
+-- into "tasks" (approvals.task_id is CHECK-enforced null, no cascade
+-- needed) and confirmed nothing WRITES to "tasks" anymore. But the Hub
+-- build that is currently deployed (i.e. whatever is live BEFORE this
+-- sweep's Hub build ships) still READS "tasks" from its /api/system/status
+-- route. deploy/release.sh's migration-ledger-parity gate (GATE 1) requires
+-- every migration in the repo to already be applied before it will deploy
+-- new Hub code, so in practice migrations land at or before the Hub build
+-- that stops reading "tasks" — not after it. Dropping the table in the same
+-- migration as everything else would create a live window where the OLD,
+-- still-running Hub 500s (well — degrades, via Promise.allSettled, but
+-- still breaks) that route the instant this applied.
+--
+-- This file is that drop, alone, so it can be sequenced independently:
+--
+--   RUNBOOK (see also docs/DEPLOYMENT_HANDOFF.md's release section):
+--     1. Apply every migration through 20260807235500 as normal
+--        (deploy/release.sh's GATE 1 already requires this before any Hub
+--        deploy — no change there).
+--     2. Deploy the Hub build from this tree (its /api/system/status route
+--        already reads runtime_agent_tasks, never "tasks" — see
+--        lib/hermes/kanban.ts). Confirm GATE 3 (post-deploy proof) passes.
+--     3. ONLY THEN apply this migration.
+--
+-- deploy/release.sh's GATE 1 is taught to treat this specific version
+-- (20260807236000) as a documented, deferred exception: its presence in the
+-- repo with no matching remote-applied version does NOT abort a deploy (see
+-- the DEFERRED_MIGRATION_VERSIONS list in that script). Every other
+-- migration is still held to full ledger parity — this is a one-migration,
+-- explicitly-listed carve-out, not a general escape hatch. Once step 3 above
+-- is run, the version appears in the remote ledger like any other and the
+-- carve-out becomes a no-op for it.
+--
+-- Safe to run at any point after 20260807235000 — including immediately, on
+-- an environment where the Hub build is already current (e.g. a fresh
+-- staging cutover with no old code left to race). It is only unsafe to run
+-- BEFORE the Hub build that stops reading "tasks" is live.
+
+drop table if exists public.tasks;

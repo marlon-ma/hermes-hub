@@ -1,0 +1,15 @@
+/* Settings rename card — imported by components/saad-name-card.tsx.
+   (The setup wizard's review styles moved to app/styles/areas/system.css.)
+   The card is a plain Panel: one heading, one sentence, a field with its
+   button sitting on the field's own row (same 44px height, bottom-aligned). */
+
+.saad-name-card-sub { margin: -4px 0 0; max-width: 62ch; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.6; }
+.saad-name-card-form { display: flex; align-items: flex-end; gap: 10px; }
+.saad-name-card-form .ui-field-stack { flex: 1; min-width: 0; }
+.saad-name-card-form .ui-field { min-height: var(--control-height); }
+.saad-name-card-save { flex: none; min-height: var(--control-height); box-shadow: none; }
+
+@media (max-width: 520px) {
+  .saad-name-card-form { flex-direction: column; align-items: stretch; }
+  .saad-name-card-save { justify-content: center; }
+}

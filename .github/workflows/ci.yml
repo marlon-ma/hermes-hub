@@ -1,0 +1,112 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: hub web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: hermes-hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: hermes-hub/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
+  python-units:
+    name: python / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: runtime-worker
+            working_directory: hermes-hub/runtime-worker
+            requirements: requirements-browser-tests.txt
+            start_directory: .
+            top_level: ""
+          - name: model-gateway
+            working_directory: hermes-hub/model-gateway
+            requirements: ""
+            start_directory: .
+            top_level: ""
+          - name: browser-worker
+            working_directory: hermes-hub/browser-worker
+            requirements: requirements-tests.txt
+            start_directory: .
+            top_level: ""
+          - name: hawala-memory
+            working_directory: hermes-hub/agent-plugins/hawala-memory
+            requirements: ""
+            start_directory: tests
+            top_level: .
+          - name: hawala-jev
+            working_directory: hermes-hub/agent-plugins/hawala-jev
+            requirements: ""
+            start_directory: tests
+            top_level: .
+          - name: ops-bridge
+            working_directory: deploy/ops-bridge
+            requirements: ""
+            start_directory: .
+            top_level: ""
+          - name: release-activation
+            working_directory: deploy
+            requirements: ""
+            start_directory: .
+            top_level: ""
+          - name: hub-smoke
+            working_directory: hermes-hub/infra/hub
+            requirements: ""
+            start_directory: .
+            top_level: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install uv-managed Python
+        run: uv python install 3.13
+      - name: Create isolated Python environment
+        working-directory: ${{ matrix.working_directory }}
+        run: uv venv --python 3.13 --managed-python .venv-ci
+      - name: Install project dependencies
+        if: matrix.requirements != ''
+        working-directory: ${{ matrix.working_directory }}
+        run: uv pip install --python .venv-ci/bin/python -r "${{ matrix.requirements }}"
+      - name: Install Chromium for browser contracts
+        if: matrix.name == 'browser-worker'
+        working-directory: ${{ matrix.working_directory }}
+        run: .venv-ci/bin/python -m playwright install --with-deps chromium
+      - name: Run unit tests
+        working-directory: ${{ matrix.working_directory }}
+        env:
+          HERMES_TEST_START: ${{ matrix.start_directory }}
+          HERMES_TEST_TOP: ${{ matrix.top_level }}
+        run: |
+          if [ -n "$HERMES_TEST_TOP" ]; then
+            PYTHONPATH=. .venv-ci/bin/python -m unittest discover \
+              -s "$HERMES_TEST_START" -t "$HERMES_TEST_TOP" -p 'test_*.py'
+          else
+            .venv-ci/bin/python -m unittest discover \
+              -s "$HERMES_TEST_START" -p 'test_*.py'
+          fi

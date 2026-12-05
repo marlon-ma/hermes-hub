@@ -1,0 +1,4 @@
+/* tasks-experience.css — emptied on 2026-09-06. Every rule that lived here
+   moved to app/styles/areas/tasks.css as part of the tonal redesign (no
+   hairline dividers; shared ui-* primitives). The import in globals.css is
+   kept so the file can be removed in a follow-up without touching the shell. */

@@ -1,0 +1,17 @@
+[Unit]
+Description=Check for and roll a verified hermes-agent update
+Wants=network-online.target
+After=network-online.target docker.service
+# The update rail must speak when it dies, like every other Hermes timer unit.
+OnFailure=hermes-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/root/.hermes-alert.env
+# --install runs the gated pipeline: build, contract check, canary, soak, roll.
+# Any gate failing rolls back and exits nonzero, which trips OnFailure above.
+ExecStart=/usr/local/sbin/hermes-upstream-update --install
+# A build plus a soak plus a roll per runtime. Generous, but bounded — a hung
+# update must not hold the lock into the next window.
+TimeoutStartSec=7200
+Nice=10

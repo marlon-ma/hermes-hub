@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the Hermes backup nightly at 03:30 America/New_York
+
+[Timer]
+OnCalendar=*-*-* 03:30 America/New_York
+# Persistent=true catches a missed run after downtime (DO maintenance / reboot):
+# the backup fires on next boot instead of silently skipping the night.
+Persistent=true
+Unit=hermes-backup.service
+
+[Install]
+WantedBy=timers.target

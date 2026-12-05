@@ -1,0 +1,8 @@
+# Insert these fields into the test Hub site's existing filter encoder.
+request>uri query {
+    delete hubToken
+    delete ticket
+}
+# Caddy 2.6.2 query filters do not process header arrays; regexp filters do.
+# Preserve the destination host/path while removing only this viewer's query.
+resp_headers>Location regexp "^(https://browser[.]203-0-113-10[.]sslip[.]io/connect)[?].*$" "${1}"

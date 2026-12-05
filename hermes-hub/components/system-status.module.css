@@ -1,0 +1,73 @@
+/* System health board — tonal layering, no hairlines.
+   The overview is one raised panel: status row, headline, then metric tiles
+   on well tone (no border-top / border-left between cells). Signal cards are
+   raised panels; a card that needs attention gets a tonal wash and an
+   attention pill instead of a 2px accent border. Rows are tiles in a well. */
+.board { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+/* Overview */
+.board :global(.system-overview) { display: grid; gap: 18px; }
+.board :global(.system-board-status) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: var(--control-height); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+.board :global(.system-board-status > .small) { font-weight: var(--weight-regular); }
+.board :global(.system-board-status > button) { margin-left: auto; min-height: var(--control-height); font-size: var(--text-xs); }
+.board :global(.system-overview-copy) { display: grid; gap: 6px; padding: 4px 0 2px; }
+.board :global(.system-overview-copy h2) { margin: 0; font-family: var(--font-display); font-size: clamp(21px, 2.3vw, 26px); line-height: 1.2; letter-spacing: -.035em; font-weight: var(--weight-bold); }
+.board :global(.system-overview-copy p) { margin: 0; font-size: var(--text-xs); color: var(--ink-faint); }
+
+/* Filter strip */
+.board :global(.system-signal-toolbar) { display: flex; align-items: center; gap: 14px; justify-content: space-between; margin-top: 6px; }
+.board :global(.system-signal-toolbar > span) { font-size: var(--text-2xs); color: var(--ink-faint); }
+.board :global(.system-board-error strong) { display: block; color: var(--ink); font-size: var(--text-sm); }
+.board :global(.system-board-error p) { margin: 3px 0 0; color: inherit; font-size: var(--text-xs); overflow-wrap: anywhere; }
+.board :global(.system-all-clear strong) { display: block; color: var(--ink); font-size: var(--text-md); }
+.board :global(.system-all-clear p) { margin: 4px 0 0; color: var(--ink-soft); font-size: var(--text-xs); }
+
+/* Signal cards */
+.board :global(.system-grid) { gap: 14px; align-items: start; }
+.board[data-filter="issues"] :global(.system-card[data-attention="false"]) { display: none; }
+.board :global(.system-card) { display: flex; flex-direction: column; min-width: 0; min-height: 168px; }
+/* Whatever sits under the head fills the card, so empty wells and lists share a bottom edge across the row. */
+.board :global(.system-card > :last-child:not(.system-card-head)) { flex: 1; }
+.board :global(.system-card[data-attention="true"]) { background: color-mix(in srgb, var(--attention-soft) 30%, var(--surface)); }
+.board :global(.system-card-head) { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.board :global(.system-card-title) { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: var(--weight-black); line-height: 1.3; letter-spacing: -.02em; }
+.board :global(.system-card-icon) { display: inline-flex; color: var(--accent-deep); }
+.board :global(.system-card-level) { white-space: nowrap; }
+
+/* Rows */
+.board :global(.system-row .ui-tile-leading) { width: 22px; height: 22px; }
+.board :global(.system-row .ui-tile-title) { font-size: var(--text-sm); }
+.board :global(.system-row .ui-tile-trailing) { font-size: var(--text-2xs); }
+.board :global(.system-runtimes) { display: grid; gap: 10px; }
+.board :global(.system-runtime-list) { max-height: 280px; overflow-y: auto; }
+.board :global(.system-runtime-state) { color: var(--ink-faint); }
+.board :global(.system-runtime-state[data-state="unhealthy"]) { color: var(--attention); font-weight: var(--weight-bold); }
+.board :global(.system-mono) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-xs); font-weight: var(--weight-regular); word-break: break-all; }
+.board :global(.system-empty) { display: grid; place-items: center; min-height: 72px; padding: 18px 16px; color: var(--ink-faint); font-size: var(--text-xs); line-height: 1.6; text-align: center; }
+.board :global(.system-runtime-list .system-empty) { min-height: 0; padding: 12px; }
+.board :global(.system-stat-row) { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.board :global(.system-stat-row .ui-stat) { padding: 12px 14px; }
+.board :global(.system-stat-row .ui-stat-label) { text-transform: capitalize; }
+.board :global(.system-failures) { margin-top: 14px; }
+.board :global(.system-failures-label) { margin-bottom: 8px; }
+
+/* Headline cards (Kanban, Slack) */
+.board :global(.system-kanban) { display: grid; gap: 4px; padding: 6px 0; }
+.board :global(.system-kanban-headline) { font-family: var(--font-display); font-size: 24px; font-weight: var(--weight-bold); letter-spacing: -.03em; line-height: 1.25; }
+.board :global(.system-kanban .small) { margin-top: 4px; font-size: var(--text-2xs); line-height: 1.6; }
+.board :global(.system-slack-warning) { margin-bottom: 8px; font-weight: var(--weight-bold); }
+
+/* Footnotes */
+.board :global(.system-footnote) { display: flex; align-items: flex-start; gap: 6px; max-width: 72ch; margin: -6px 0 0; padding: 0 4px; font-size: var(--text-2xs); line-height: 1.6; }
+.board :global(.system-footnote > svg) { flex: none; margin-top: 3px; }
+
+@media (max-width: 680px) {
+  .board { gap: 18px; }
+  .board :global(.system-overview-metrics) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .board :global(.system-overview-metrics .ui-stat) { padding: 12px; }
+  .board :global(.system-overview-metrics .ui-stat-value) { font-size: var(--text-xl); }
+  .board :global(.system-card) { min-height: 0; }
+  .board :global(.system-board-status > .small) { display: none; }
+  .board :global(.system-grid) { grid-template-columns: minmax(0, 1fr); }
+  .board :global(.system-signal-toolbar > span) { display: none; }
+}

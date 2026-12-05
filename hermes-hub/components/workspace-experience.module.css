@@ -1,0 +1,124 @@
+.workspace { min-width: 0; }
+.empty { display: grid; justify-items: start; align-content: start; gap: 12px; padding: 32px; border: 0; border-radius: var(--workspace-panel-radius); background: var(--well); color: var(--ink-soft); }
+.empty h2 { font-size: 21px; color: var(--ink); font-weight: 700; letter-spacing: -.02em; }
+.empty p { max-width: 52ch; font-size: 14px; line-height: 1.6; }
+.tabIntro { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+.memory :global(.memory-unified) { padding: 22px; }
+.memory :global(.memory-unified-sections) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.libraryPager { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ink-faint); padding: 14px 0; }
+.memory :global(.memory-memory-grid) { grid-template-columns: 1fr; }
+.memory :global(.memory-memory-card) { padding: 16px 18px; }
+.memory :global(.memory-memory-content) { font-size: 14px; line-height: 1.65; max-width: 90ch; }
+.memory :global(.memory-memory-card-foot) { margin-top: 8px; }
+.memory :global(.memory-card-actions button) { min-width: 30px; min-height: 30px; }
+.memory :global(.memory-distilled), .memory :global(.memory-archive) { border: 0; background: transparent; padding: 0; box-shadow: none; }
+.memory :global(.memory-memory-group-head) { padding: 10px 6px 2px; font-size: 12px; font-weight: 700; }
+.chat { min-width: 0; }
+.chat :global(.conversation-rail) { background: var(--well); }
+.chat :global(.conversation-rail-head) { padding-bottom: 8px; }
+/* New Chat and the search field are one column of 40px controls: same height, same radius, 8px apart. */
+.chat :global(.new-conversation-button) { min-height: 40px; margin: 0 0 8px; border-radius: 10px; }
+.chat :global(.conversation-search) { margin: 0 0 8px; }
+.chat :global(.conversation-search input) { min-height: 40px; border-radius: 10px; }
+.chat :global(.conversation-filter-chips) { margin: 0 0 10px; padding: 0 2px; }
+/* Delivered projects are Postgres copies, not threads you can continue: a raised card in the rail's well. */
+.chat :global(.conversation-item-shared) { min-height: 56px; padding: 8px 10px; border-radius: 8px; background: var(--surface); box-shadow: var(--ring); }
+.chat :global(.conversation-item-shared:hover:not(:disabled)) { background: var(--surface); box-shadow: var(--ring-strong); }
+.chat :global(.conversation-item-shared[data-active="true"]) { background: var(--accent-soft); box-shadow: none; }
+.chat :global(.conversation-item-shared strong) { font-size: 13px; font-weight: 700; line-height: 1.4; }
+.chat :global(.conversation-item-shared small) { display: block; overflow: hidden; font-size: 11px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.chat :global(.conversation-item-shared small svg) { display: inline-block; margin-right: 5px; vertical-align: -1px; }
+.chat :global(.conversation-group) { gap: 2px; margin-top: 12px; }
+.chat :global(.conversation-group:first-child) { margin-top: 0; }
+.chat :global(.conversation-group-label) { font-size: var(--text-2xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 0; padding: 6px 10px; }
+.chat :global(.conversation-row) { border-radius: 8px; margin-bottom: 3px; align-items: center; }
+.chat :global(.conversation-item) { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: start; align-content: center; gap: 4px; }
+.chat :global(.conversation-row .conversation-item) { padding: 8px 38px 8px 10px; min-height: 56px; align-items: start; }
+.chat :global(.conversation-row .conversation-item strong) { font-size: 13px; font-weight: 700; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat :global(.conversation-row .conversation-item small) { position: static; transform: none; display: block; opacity: 1; font-size: 11px; line-height: 1.2; color: var(--ink-faint); }
+.chat :global(.conversation-item .conversation-origin) { position: absolute; left: 10px; bottom: 11px; }
+.chat :global(.conversation-item .conversation-unread-dot) { position: absolute; right: 15px; bottom: 9px; }
+.chat :global(.conversation-item:has(.conversation-origin) small), .chat :global(.conversation-item:has(.conversation-origin) .conversation-draft) { padding-left: 17px; }
+.chat :global(.conversation-item .conversation-draft) { display: inline-flex; align-items: center; font-size: var(--text-2xs); font-weight: 700; gap: 4px; }
+.chat :global(.chat-workspace-head) { flex-shrink: 0; padding-block: 12px; min-height: 78px; gap: 12px; background: var(--well); }
+.chatIdentity { min-width: 0; flex: 1; overflow: hidden; }
+.chatIdentity > div { width: 100%; max-width: 100%; }
+.chatIdentity h1 { max-width: 38ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+/* The eyebrow ("My Saad · Only you") never wraps into a second line above the title. */
+.chatIdentity > div > div:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat :global(.workspace-identity) { flex: 1; }
+.backgroundWork { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--ink-faint); font-size: 11px; white-space: nowrap; }
+.conversationActions { position: absolute; right: 5px; top: 14px; z-index: 3; }
+.conversationActions > button { width: 27px; height: 27px; opacity: .5; }
+.conversationActions > button:hover, .conversationActions > button[aria-expanded="true"], .conversationActions > button:focus-visible { opacity: 1; background: var(--surface-hover); }
+.conversationMenu { position: absolute; top: 29px; right: 0; width: 194px; padding: 5px; border: 0; border-radius: 10px; box-shadow: var(--ring-strong), var(--shadow-float); background: var(--surface); }
+.conversationMenu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 8px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); font: inherit; text-align: left; font-size: 12px; cursor: pointer; }
+.conversationMenu button:hover:not(:disabled) { background: var(--surface-soft); }
+.conversationMenu button:disabled { opacity: .45; cursor: default; }
+.conversationMenu small { display: block; padding: 4px 8px; color: var(--ink-faint); font-size: var(--text-2xs); }
+.chat :global(.chat-empty-state) { width: min(100%, 680px); margin: auto; padding: 32px 28px 24px; justify-items: start; text-align: left; }
+.chat :global(.chat-empty-state .saad-mascot) { width: 64px; height: 64px; margin-bottom: 20px; }
+.chat :global(.chat-empty-state h2) { max-width: 18ch; font-size: clamp(28px, 3.2vw, 38px); font-weight: 700; letter-spacing: -.035em; line-height: 1.12; text-wrap: balance; }
+.chat :global(.chat-empty-description) { max-width: 49ch; margin-top: 12px; color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
+.chat :global(.suggestion-chips) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; width: 100%; margin-top: 28px; }
+.chat :global(.suggestion-chip) { display: block; min-height: 55px; padding: 13px 15px; border-radius: var(--tile-radius); border: 0; background: var(--surface); box-shadow: var(--ring), var(--shadow-panel); text-align: left; font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
+.chat :global(.suggestion-chip:hover) { box-shadow: var(--ring-strong), var(--shadow-float); color: var(--ink); background: var(--surface); }
+/* Dark: the transcript pane is already --surface, so a surface chip vanishes; lift it one step. */
+:global([data-theme="dark"]) .chat :global(.suggestion-chip) { background: var(--surface-soft); }
+:global([data-theme="dark"]) .chat :global(.suggestion-chip:hover) { background: var(--surface-hover); }
+.chat :global(.composer-rich) { border-radius: 22px; box-shadow: none; }
+/* Narrow head: the title keeps at least 60% of the row, so a lone "Auto" stays
+   beside it while Auto + running + Browser drop to their own right-aligned row. */
+@media (max-width: 640px) { .chat :global(.chat-workspace-head) { flex-wrap: wrap; justify-content: flex-end; } .chat :global(.workspace-identity) { flex: 1 1 auto; min-width: 60%; } }
+.office { display: flex; flex-direction: column; width: 100%; min-width: 0; gap: 0; }
+.officeToolbar { padding: 16px 20px; }
+.officeTabs { flex: none; margin-inline: 20px; }
+.officeActions { display: flex; align-items: center; gap: 6px; }
+.officeCanvas { flex: 1; min-width: 0; min-height: calc(100dvh - 200px); position: relative; display: flex; gap: 0; }
+/* The 3D stage and, when open, the hub's chat pane beside it: two working
+   surfaces side by side (the same seam rule as the chat rail), no hairline. */
+.officeStage { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+.officeCanvas :global(.office-embed-frame) { flex: 1; border: 0; border-radius: 0; min-height: calc(100dvh - 200px); }
+.officeCanvas :global(.office-chat-pane) { flex: 0 0 min(420px, 42vw); min-height: calc(100dvh - 200px); }
+@media (max-width: 960px) {
+  /* Narrow screens: the pane covers the stage instead of squeezing it. */
+  .officeCanvas :global(.office-chat-pane) { position: absolute; inset: 0 0 0 auto; z-index: 2; flex-basis: auto; width: min(100%, 480px); box-shadow: var(--shadow-float); }
+}
+.officeLoading { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--canvas); color: var(--ink-soft); font-size: 13px; }
+.officeLoading strong { font-size: 18px; color: var(--ink); }
+.officeNotice { padding: 8px 20px; color: var(--ink-soft); font-size: 12px; }
+.officeUnavailable { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; margin-top: 0; }
+/* Destinations while the office is closed: tiles in a well (see office/page.tsx), no rules between rows. */
+.officeDestinations { min-width: 0; align-self: start; }
+:global(.page):has(.nav) :global(.scheduled-run-header) { padding: 17px 20px; }
+.conversationActions:has(> button[aria-expanded="true"]) { z-index: 30; }
+@media (max-width: 900px) { .backgroundWork { display: none; } .officeToolbar { gap: 12px; padding: 12px; } }
+@media (max-width: 640px) { .chat :global(.chat-workspace-head) { padding-inline: 12px; gap: 8px; min-height: 60px; }   .chat :global(.chat-empty-state) { padding: 24px 20px; } .chat :global(.chat-empty-state h2) { font-size: 30px; } .chat :global(.chat-empty-state .saad-mascot) { width: 50px; height: 50px; margin-bottom: 14px; } .chat :global(.suggestion-chips) { gap: 8px; margin-top: 20px; } .chat :global(.suggestion-chip) { padding: 10px; font-size: 11px; min-height: 60px; } .officeActions { width: 100%; justify-content: flex-end; } .officeCanvas, .officeCanvas :global(.office-embed-frame) { min-height: calc(100dvh - 245px); } }
+@media (max-width: 640px) { .officeUnavailable { grid-template-columns: 1fr; gap: 16px; } .officeDestinations a { padding: 18px; } .memory :global(.memory-unified-sections) { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .tabIntro { flex-wrap: wrap; } .memory :global(.memory-unified) { padding: 16px; } .memory :global(.memory-memory-card) { padding: 14px; } .empty { padding: 24px; } }
+
+.setup { display: grid; gap: var(--page-header-gap); }
+.setup :global(.my-saad-provisioning), .setup :global(.my-saad-setup) { border-radius: var(--workspace-panel-radius); box-shadow: none; }
+.conversationHeader { flex: 1; padding: 14px 18px; }
+.roomHeader { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--well); }
+.roomHeader > header { flex: 1; }
+
+.resultsToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.resultsToolbar p { margin: 0; }
+.resultsToolbar button { flex: none; margin-left: auto; }
+
+/* Conversation titles stay compact on phones, independently of page headings. */
+@media (max-width: 640px) {
+  .chatIdentity[data-workspace-header] h1 {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -.015em;
+  }
+  .chatIdentity > div > div:first-child {
+    font-size: 10px;
+    letter-spacing: .06em;
+    margin-bottom: 2px;
+  }
+  .chat :global(.chat-workspace-head) { padding-block: 8px; }
+}

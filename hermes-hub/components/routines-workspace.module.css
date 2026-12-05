@@ -1,0 +1,111 @@
+/* Routines workspace — tonal layering, no hairlines. Structure classes only;
+   the surfaces (tiles, wells, panels, pills, fields) come from ui.css. */
+.workspace { display: grid; gap: 28px; min-width: 0; }
+.schedulesSection { min-width: 0; }
+.refresh { min-height: 36px; padding: 0 10px; font-size: var(--text-xs); }
+
+/* Scheduled routine tile: leading icon | identity + timing | actions. The
+   ui-tile grid does the columns; this only shapes what sits in the body. */
+.scheduleList { min-width: 0; }
+.schedule { min-width: 0; }
+.scheduleTitle h3 { margin: 0; font: inherit; overflow-wrap: anywhere; }
+.scheduleCadence { margin: 0; }
+.descriptionPreview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 3px 0; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.descriptionSection { margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--well); }
+.descriptionHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.descriptionHeading button { min-height: 32px; padding: 0 8px; }
+.descriptionText { margin: 4px 0 0; color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.descriptionForm { display: grid; gap: 8px; min-width: 0; }
+.descriptionForm textarea { min-height: 100px; width: 100%; resize: vertical; }
+.descriptionHelp { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; color: var(--ink-faint); font-size: var(--text-2xs); }
+.descriptionHelp span { font-variant-numeric: tabular-nums; }
+.descriptionActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.schedule .scheduleTiming { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 0; }
+.schedule .scheduleTiming > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.schedule .scheduleTiming dt { color: var(--ink-faint); font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: .04em; text-transform: uppercase; }
+.schedule .scheduleTiming dd { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: var(--text-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scheduleTiming small { color: var(--ink-faint); font-size: var(--text-2xs); }
+.scheduleDetails { margin-top: 4px; }
+.scheduleDetails summary { width: fit-content; padding: 2px 6px; margin-left: -6px; border-radius: 7px; color: var(--ink-faint); font-size: var(--text-2xs); line-height: 1.6; cursor: pointer; }
+.scheduleDetails summary:hover { background: var(--tile-hover); color: var(--ink); }
+.scheduleDetails summary > span { color: var(--ink-faint); }
+.schedule .scheduleDetails dl { margin: 8px 0 0; }
+.schedule .scheduleDetails dd code { font-size: var(--text-xs); }
+/* Actions sit in one row on the title line: View results, then Pause/Resume. */
+.scheduleActions { align-self: start; gap: 6px; margin-top: -1px; }
+.scheduleAction { min-height: 36px; padding: 0 12px; font-size: var(--text-xs); white-space: nowrap; }
+.scheduleError { grid-column: 1 / -1; margin: 0; color: var(--attention); font-size: var(--text-xs); line-height: 1.6; }
+.notice { margin: 0 0 12px; }
+.empty { min-width: 0; }
+
+/* Run history: a band on top, a split of well (list) and surface (detail). */
+.historyBrowser { min-width: 0; }
+.historyHeader { align-items: center; flex-wrap: wrap; }
+.workflowIdentity { display: grid; gap: 6px; min-width: 0; flex: 1 1 320px; max-width: 560px; }
+.workflowIdentity h3 { margin: 0; color: var(--ink); font-size: var(--text-md); font-weight: var(--weight-bold); letter-spacing: -.01em; line-height: 1.5; overflow-wrap: anywhere; }
+.workflowIdentity p { margin: 0 0 0 2px; color: var(--ink-faint); font-size: var(--text-2xs); line-height: 1.5; }
+.workflowChoice { background: var(--surface); }
+.workflowChoice select { font-weight: var(--weight-bold); }
+.outcomeFilter { flex: none; background: var(--surface); }
+.runLayout { grid-template-columns: 250px minmax(0, 1fr); gap: 12px; padding: 10px; }
+.runList { max-height: 460px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 18%, transparent) transparent; }
+.runList > button { width: 100%; }
+.runList > button + button { margin-top: var(--tile-gap); }
+.runWhen { display: block; color: var(--ink); font-size: var(--text-xs); font-weight: var(--weight-bold); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.runMeta { display: flex; align-items: center; gap: 8px; margin-top: 2px; color: var(--ink-faint); font-size: var(--text-2xs); line-height: 1.5; }
+.runMeta em { color: var(--accent-ink); font-style: normal; font-weight: var(--weight-bold); }
+.noRuns { margin: 0; padding: 18px 12px; color: var(--ink-faint); font-size: var(--text-xs); line-height: 1.6; }
+/* The detail column follows its content: header, body, then the footer row
+   right after it — never pushed to the bottom of a taller list. */
+.result { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 6px 6px 6px 12px; }
+.resultHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; color: var(--ink-faint); font-size: var(--text-xs); }
+.resultBody { flex: 1; min-width: 0; }
+.result :global(.chat-markdown) { max-height: 360px; overflow: auto; padding-right: 4px; font-size: var(--text-sm); line-height: 1.8; overflow-wrap: anywhere; scrollbar-width: thin; }
+.result :global(.chat-markdown h1), .result :global(.chat-markdown h2) { font-size: 20px; line-height: 1.4; letter-spacing: -.02em; margin-top: 0; }
+.result :global(.chat-markdown h3) { font-size: 15px; }
+.result :global(.chat-markdown > :first-child) { margin-top: 0; }
+.result :global(.chat-markdown pre) { max-width: 100%; }
+.resultFooter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; min-height: 44px; margin-top: 2px; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--well); color: var(--ink-faint); font-size: var(--text-xs); }
+.resultFooter > span:only-child { padding: 6px 0; }
+.resultFooter button { min-height: 36px; padding: 0 12px; font-size: var(--text-xs); background: var(--surface); box-shadow: var(--ring); }
+.resultEmpty { flex: 1; min-height: 200px; align-content: center; }
+.recordDetails { padding: 4px 12px 12px; border-radius: 12px; background: var(--well); color: var(--ink-soft); font-size: var(--text-xs); }
+.recordDetails summary { display: flex; align-items: center; min-height: 40px; font-weight: var(--weight-bold); cursor: pointer; }
+.recordDetails :global(.chat-markdown) { margin-top: 8px; max-height: 320px; font-size: var(--text-2xs); }
+
+@media (max-width: 1100px) {
+  .runLayout { grid-template-columns: 220px minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .schedule { grid-template-columns: auto minmax(0, 1fr); }
+  .scheduleActions { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; }
+  .schedule .scheduleTiming { gap: 6px 16px; }
+}
+@media (max-width: 560px) {
+  .workspace { gap: 24px; }
+  .refresh { font-size: var(--text-2xs); }
+  .historyCaption { display: none; }
+  .schedule { grid-template-columns: minmax(0, 1fr); }
+  .schedule > :global(.ui-tile-leading) { display: none; }
+  .scheduleAction { min-height: 44px; }
+  .historyHeader { padding: 14px; gap: 10px; }
+  .workflowIdentity { flex-basis: 100%; }
+  .outcomeFilter { width: 100%; }
+  .runLayout { grid-template-columns: minmax(0, 1fr); padding: 8px; }
+  .runList { display: flex; flex-direction: row; gap: 6px; max-height: none; overflow-x: auto; scroll-snap-type: x proximity; }
+  .runList > button { flex: 0 0 200px; width: 200px; scroll-snap-align: start; }
+  .runList > button + button { margin-top: 0; }
+  .noRuns { padding: 8px; }
+  .result { padding: 6px 4px 4px; }
+  .result :global(.chat-markdown) { max-height: 380px; font-size: var(--text-xs); }
+  .result :global(.chat-markdown h1), .result :global(.chat-markdown h2) { font-size: 19px; }
+}
+
+/* Delete schedule: the confirm step's destructive button reads as such. */
+.scheduleAction:global(.routine-danger) { color: var(--attention); }
+
+.createPanel { margin-bottom: 20px; }
+.createForm { display: grid; gap: 10px; max-width: 640px; min-width: 0; }
+.createForm h3, .createForm p { margin: 0; }
+.createForm textarea { width: 100%; resize: vertical; }
+.createForm label { margin-top: 4px; }

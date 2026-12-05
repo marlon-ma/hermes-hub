@@ -1,0 +1,4 @@
+services:
+  personal:
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/company-base/hawala-current:/opt/company-base:ro

@@ -1,0 +1,6 @@
+[Unit]
+Description=Emergency rollback for Hermes UFW changes
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/ufw --force disable

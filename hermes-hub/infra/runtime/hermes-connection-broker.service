@@ -1,0 +1,20 @@
+[Unit]
+Description=Hermes private connection broker
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes/.local/lib/hermes-hub
+Environment=HERMES_BRIDGE_CONFIG=/home/hermes/.config/hermes-hub/runtime-worker.env
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=DOCKER_HOST=unix:///run/user/1000/docker.sock
+ExecStart=/home/hermes/.local/bin/hermes-connection-broker-launch
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,33 @@
+# hermes-runtime-doctor — watches employee runtime containers and restarts a
+# wedged one before a stuck turn silences its owner. Deterministic: it can
+# restart a container and nothing else (see the script header for the trust
+# argument against giving an LLM agent root docker access).
+#
+# Runs as root because it drives the hermes user's rootless docker and restarts
+# hermes-runtime-worker. It never execs into a container.
+#
+# Alerts need /root/.hermes-alert.env with OPS_SLACK_CHANNEL_ID and
+# MY_SAAD_SLACK_BOT_TOKEN (same file hermes-alert uses). Test with DRY_RUN=1
+# first: it logs what it would restart and touches nothing.
+[Unit]
+Description=Hermes runtime doctor (auto-recovers wedged employee runtimes)
+After=network-online.target docker.service
+Wants=network-online.target
+
+# systemd reads StartLimit*/OnFailure from [Unit]; in [Service] they are ignored
+# with a warning (seen on the droplet 2026-09-04), so the cap and the alert never applied.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+OnFailure=hermes-alert@%n.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/root/.hermes-alert.env
+# EnvironmentFile=-/root/.hermes-runtime-doctor.env   # optional per-threshold overrides
+ExecStart=/usr/local/sbin/hermes-runtime-doctor
+Restart=always
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

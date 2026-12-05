@@ -1,0 +1,14 @@
+[Unit]
+Description=Weekly verified hermes-agent update, Sunday 03:00 America/New_York
+
+[Timer]
+# Sunday small hours: the canary soak and any rollback land in the quietest
+# window of the week, so a bad upstream commit costs nobody a working day.
+OnCalendar=Sun *-*-* 03:00 America/New_York
+# Randomized so a fleet of hosts never hammers the registry or GitHub together.
+RandomizedDelaySec=30m
+Persistent=true
+Unit=hermes-upstream-update.service
+
+[Install]
+WantedBy=timers.target

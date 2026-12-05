@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Hermes ops digest daily at 08:30 America/New_York
+
+[Timer]
+OnCalendar=*-*-* 08:30 America/New_York
+Persistent=true
+Unit=hermes-ops-digest.service
+
+[Install]
+WantedBy=timers.target

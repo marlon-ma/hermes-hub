@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+
+test.skip(process.env.HERMES_E2E_TASKS !== "true", "requires the isolated local fixture server");
+
+test("Agents filters, ordering, recovery and links form one coherent directory", async ({ page }) => {
+  await page.goto("/agents");
+  const names = page.locator(".agent-card-name a");
+  const count = await names.count();
+  expect(count).toBeGreaterThan(2);
+  await expect(page.getByRole("button", { name: "List view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Working / }).click();
+  await expect(page.getByRole("heading", { name: "No agents are working right now" })).toBeVisible();
+  await page.getByRole("button", { name: "Show all agents", exact: true }).click();
+  await page.getByRole("combobox", { name: "Sort agents" }).selectOption("name");
+  const sortedNames = await names.allTextContents();
+  expect(sortedNames).toEqual([...sortedNames].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })));
+  await page.getByRole("button", { name: /^To review / }).click();
+  const search = page.getByRole("searchbox", { name: "Find an agent" });
+  await search.fill("Support");
+  await expect(page.locator(".agent-card")).toHaveCount(1);
+  await expect(page.locator(".agent-card-status")).toHaveText("Needs connection");
+  await page.getByRole("button", { name: "Card view", exact: true }).click();
+  await expect(page.locator('[data-view="grid"]')).toBeVisible();
+  await expect(search).toHaveValue("Support");
+  await page.getByRole("navigation", { name: "Filter agents" }).getByRole("link", { name: /^Stack / }).click();
+  await expect(search).toHaveValue("Support");
+  await expect(page.getByRole("button", { name: /^To review / })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "No agents match this view" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Filter agents" }).getByRole("link", { name: /^All / }).click();
+  await expect(page.locator(".agent-card")).toHaveCount(1);
+  await search.fill("no-matching-agent-84927");
+  await expect(page.getByRole("heading", { name: "No agents match this view" })).toBeVisible();
+  await page.getByRole("button", { name: "Show all agents", exact: true }).click();
+  await expect(search).toBeFocused();
+  await expect(names).toHaveCount(count);
+  await expect(page.getByRole("combobox", { name: "Sort agents" })).toHaveValue("name");
+  const scope = page.getByRole("navigation", { name: "Filter agents" });
+  await scope.getByRole("link", { name: /^Stack / }).click();
+  await expect(page).toHaveURL(/scope=company/);
+  const companyCards = page.locator('.agent-card[data-scope="company"]');
+  await expect(companyCards).not.toHaveCount(0);
+  await expect(companyCards.getByRole("link", { name: /^Share / })).toHaveCount(0);
+  await expect(page.locator('.agent-card-name a[href="/home"]')).toBeVisible();
+  await page.getByRole("navigation", { name: "Filter agents" }).getByRole("link", { name: /^Yours / }).click();
+  await expect(page.getByRole("combobox", { name: "Sort agents" })).toHaveValue("name");
+  await expect(page.getByRole("button", { name: "Card view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const privateCards = page.locator('.agent-card[data-scope="private"], .agent-card[data-scope="shared_out"]');
+  await expect(privateCards).not.toHaveCount(0);
+  await expect(privateCards.getByRole("link", { name: /^Share / }).first()).toBeVisible();
+});
+
+test("Agents controls, rows and sharing fit desktop and phone", async ({ page }) => {
+  await page.goto("/support");
+  await page.getByRole("link", { name: "Agents", exact: true }).first().click();
+  await expect(page.locator(".agent-card-identity").first()).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/agents");
+    const title = page.getByRole("heading", { name: "Agents", exact: true });
+    await expect(title).toBeVisible();
+    const layoutControl = (await page.getByRole("button", { name: "List view", exact: true }).boundingBox())!;
+    expect(layoutControl.height).toBeGreaterThanOrEqual(width === 390 ? 44 : 40);
+    const titleSize = await title.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+    expect(titleSize).toBeLessThanOrEqual(38);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const cards = page.locator(".agent-card");
+    const first = (await cards.first().boundingBox())!;
+    expect(first.y).toBeLessThan(width === 390 ? 620 : 480);
+    expect(first.height).toBeLessThan(width === 390 ? 190 : 125);
+    const share = cards.getByRole("link", { name: /^Share / }).first();
+    await expect(share).toBeVisible();
+    const shareBox = (await share.boundingBox())!;
+    expect(shareBox.height).toBeGreaterThanOrEqual(width === 390 ? 44 : 40);
+    const search = page.getByRole("searchbox", { name: "Find an agent" });
+    await search.fill("Support");
+    await page.getByRole("button", { name: "Clear agent search" }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await page.screenshot({ path: `/tmp/hermes-agents-unified-${width}.png`, fullPage: true });
+  }
+});

@@ -1,0 +1,152 @@
+/* Connectors page (/connections) — provider card (Slack), account tiles, overflow menu,
+   shimmer rows. Tonal layering only: rows are .ui-tile inside .ui-well, groups are
+   .ui-panel with a .ui-band; nothing here draws a 1px rule. */
+@layer components {
+  /* "Personal Saad is not ready" — a Note with the mascot in the icon slot. */
+  .connector-status-banner { align-items: center; }
+  .connector-status-banner .saad-mascot { width: 52px; height: 52px; margin: 0; }
+  .connector-status-banner strong { display: block; color: var(--ink); font-size: var(--text-sm); }
+
+  /* Note bodies: a bold first line, then quiet copy. */
+  .ui-note strong + .connector-note-copy, .ui-note strong + p { display: block; margin-top: 2px; }
+  .connector-note-copy { display: block; color: var(--ink-soft); }
+  .connection-load-error strong { display: block; color: var(--ink); font-size: var(--text-md); }
+  .connection-load-error p { margin: 2px 0 10px; color: var(--ink-soft); }
+
+  /* Empty states carry the mascot instead of a 48px icon square. */
+  .connector-empty .ui-empty-icon { width: auto; height: auto; background: transparent; box-shadow: none; }
+  .connector-empty .saad-mascot { width: 76px; height: 76px; }
+  .connector-empty .ui-empty-icon svg { width: 20px; height: 20px; }
+  .connector-empty:has(.ui-empty-icon > svg) .ui-empty-icon { width: 48px; height: 48px; background: var(--surface); box-shadow: var(--ring); }
+
+  /* Provider card (Slack messaging). */
+  .connector-provider-header { display: flex; align-items: flex-start; gap: 14px; }
+  .connector-provider-copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+  .connector-provider-name { font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: -0.01em; }
+  .connector-provider-description { color: var(--ink-soft); font-size: var(--text-xs); line-height: 1.5; }
+  .connector-provider-body { margin-top: 16px; }
+  .connector-provider-compact .connector-provider-body { margin-top: 12px; }
+  .connector-add-account { flex: none; white-space: nowrap; }
+  .connector-inline-error { margin-top: 12px; }
+  .connector-health-line { display: flex; align-items: center; gap: 8px; margin: 0; }
+  .connector-health-line[data-status] .ui-dot { flex: none; }
+
+  /* Real brand mark, always on a fixed light chip so official colors stay
+     legible in both themes (matches how these brands present their own
+     marks on neutral surfaces). The ring is an edge on a raised chip, not a
+     divider. */
+  .connector-logo {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: var(--ring-strong), 0 1px 2px rgba(31, 30, 29, 0.05);
+  }
+  .connector-logo svg { display: block; }
+  /* Dark theme: still a light chip (the marks need it) but warm and a step down
+     from pure white, so a column of logos does not glare against the well. */
+  [data-theme="dark"] .connector-logo { background: #ecebe6; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.25); }
+  .connector-logo-lg { width: 46px; height: 46px; border-radius: 15px; }
+  .connector-group-title .connector-logo { width: 30px; height: 30px; border-radius: 9px; }
+
+  /* Account / toolkit tiles. The row itself is a .ui-tile; these only add
+     what the tile does not know about. */
+  .connector-account-row { transition: opacity 180ms var(--ease-out); }
+  .connector-account-row[data-pending="true"] { opacity: 0.55; pointer-events: none; }
+  .connector-account-hint { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .connector-account-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+  .connector-account-actions .soft-button,
+  .connector-account-actions .secondary-button,
+  .connector-account-actions .text-button { white-space: nowrap; }
+
+  /* Connected tab: one panel per app, a band for the app, tiles for accounts. */
+  .connector-group .connector-accounts { padding: 6px; }
+  .connector-group-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+  .connector-group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); font-weight: var(--weight-bold); letter-spacing: -0.01em; }
+
+  /* Custom overflow menu (no radix dropdown-menu dependency): a floating panel. */
+  .connector-menu { position: relative; flex: none; }
+  .connector-menu-panel {
+    position: absolute;
+    z-index: 20;
+    right: 0;
+    top: calc(100% + 6px);
+    display: grid;
+    width: 190px;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--ring-strong), var(--shadow-float);
+    animation: connector-menu-in 140ms var(--ease-out);
+  }
+  .connector-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-regular);
+    text-align: left;
+    cursor: pointer;
+  }
+  .connector-menu-item:hover { background: var(--tile-hover); }
+  .connector-menu-item-danger { color: var(--attention); }
+  .connector-menu-item-danger:hover { background: var(--attention-soft); }
+  @media (prefers-reduced-motion: reduce) {
+    .connector-menu-panel { animation: none; }
+  }
+
+  /* Shimmer placeholder tile — shown while a just-returned OAuth job is
+     still resolving and the real account row isn't known yet. */
+  .connector-account-row-shimmer { pointer-events: none; }
+  .connector-account-row-shimmer .connector-account-main { min-width: 0; display: grid; gap: 8px; }
+  .connector-shimmer-dot, .connector-shimmer-line {
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--surface-soft) 25%, var(--surface-hover) 50%, var(--surface-soft) 75%);
+    background-size: 200% 100%;
+    animation: connector-shimmer 1.6s ease-in-out infinite;
+  }
+  .connector-shimmer-dot { width: 38px; height: 38px; flex: none; border-radius: 11px; }
+  .connector-shimmer-line { height: 10px; }
+  .connector-shimmer-line-title { width: 46%; }
+  .connector-shimmer-line-meta { width: 68%; height: 8px; }
+  @media (prefers-reduced-motion: reduce) {
+    .connector-shimmer-dot, .connector-shimmer-line { animation: none; }
+  }
+
+  /* Legacy: still referenced by components/company-brain-settings.tsx — keep. */
+  .connection-logo { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 15px; background: var(--surface-soft); color: var(--accent-deep); font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+
+  /* Quiet footnote under a section (privacy boundary, "connect the app under Apps"). */
+  .connection-privacy-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 4px; font-size: var(--text-xs); line-height: 1.5; color: var(--ink-faint); }
+  .connection-privacy-note svg { flex: none; margin-top: 2px; }
+
+  /* Reauthorization banner on the chat surface (connection-health-banner.tsx):
+     a tonal note, actions on the right, same placement the bordered banner had. */
+  .connection-health-note { margin: 10px 14px 0; align-items: center; }
+  .connection-health-note > div { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+  .connection-health-copy { flex: 1 1 240px; color: var(--ink); font-size: var(--text-sm); line-height: 1.45; }
+  .connection-health-actions { margin-left: auto; }
+}
+
+@keyframes connector-shimmer {
+  0% { background-position: -120% 0; }
+  100% { background-position: 220% 0; }
+}
+/* Also used by .model-select-menu in pages.css. */
+@keyframes connector-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@media (max-width: 720px) {
+  .connector-provider-header { flex-wrap: wrap; }
+  .connector-add-account { width: 100%; justify-content: center; }
+}

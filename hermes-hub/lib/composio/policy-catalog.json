@@ -1,0 +1,991 @@
+{
+  "$comment": "Single source of truth for the personal Composio tool policy (deny by default: anything absent is blocked). Loaded and validated by BOTH enforcement points — lib/composio/policy-catalog.ts (Hub/session layer) and runtime-worker/personal_composio_broker.py (execution broker, via HERMES_COMPOSIO_POLICY_FILE) — so the registry cannot drift between them (review doc §3b Amendment 2). Changes land via PR review only; see policy-catalog.ts for the full policy rationale, slug-verification notes, and the 2026-08-25 owner-approved expansion to gmail/googlecalendar/slack/notion/linear.",
+  "catalogVersion": 1,
+  "entries": [
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_SEARCH_REPOSITORIES",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "q",
+          "sort",
+          "order",
+          "per_page",
+          "page"
+        ],
+        "caps": {
+          "per_page": 30,
+          "page": 20
+        }
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_GET_A_REPOSITORY",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo"
+        ]
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_LIST_REPOSITORY_ISSUES",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "state",
+          "labels",
+          "assignee",
+          "creator",
+          "sort",
+          "direction",
+          "since",
+          "per_page",
+          "page"
+        ],
+        "caps": {
+          "per_page": 30,
+          "page": 20
+        }
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_GET_AN_ISSUE",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "issue_number"
+        ]
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_LIST_PULL_REQUESTS",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "state",
+          "head",
+          "base",
+          "sort",
+          "direction",
+          "per_page",
+          "page"
+        ],
+        "caps": {
+          "per_page": 30,
+          "page": 20
+        }
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_GET_A_PULL_REQUEST",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "pull_number"
+        ]
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_LIST_COMMITS",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "sha",
+          "path",
+          "author",
+          "since",
+          "until",
+          "per_page",
+          "page"
+        ],
+        "caps": {
+          "per_page": 30,
+          "page": 20
+        }
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_CREATE_AN_ISSUE_COMMENT",
+      "version": "20260815_00",
+      "decision": "approval",
+      "approvalAction": "github.issue_comment.create",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "issue_number",
+          "body"
+        ]
+      },
+      "redactSummaryFields": [
+        "body"
+      ]
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_FETCH_EMAILS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "query",
+          "label_ids",
+          "max_results",
+          "page_token",
+          "include_payload",
+          "include_spam_trash",
+          "verbose",
+          "ids_only"
+        ],
+        "caps": {
+          "max_results": 50
+        }
+      }
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "message_id",
+          "format"
+        ]
+      }
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_FETCH_MESSAGE_BY_THREAD_ID",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "thread_id",
+          "page_token"
+        ]
+      }
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_LIST_THREADS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "query",
+          "max_results",
+          "page_token",
+          "verbose"
+        ],
+        "caps": {
+          "max_results": 50
+        }
+      }
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_LIST_LABELS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "include_details"
+        ]
+      }
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_LIST_DRAFTS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "max_results",
+          "page_token",
+          "verbose"
+        ],
+        "caps": {
+          "max_results": 50
+        }
+      }
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_GET_PROFILE",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": []
+      }
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_CREATE_EMAIL_DRAFT",
+      "version": "20260826_00",
+      "decision": "draft",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "recipient_email",
+          "extra_recipients",
+          "cc",
+          "bcc",
+          "subject",
+          "body",
+          "is_html",
+          "thread_id"
+        ]
+      },
+      "redactSummaryFields": [
+        "body"
+      ]
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_SEND_EMAIL",
+      "version": "20260826_00",
+      "decision": "approval",
+      "approvalAction": "gmail.email.send",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "recipient_email",
+          "extra_recipients",
+          "cc",
+          "bcc",
+          "subject",
+          "body",
+          "is_html"
+        ]
+      },
+      "redactSummaryFields": [
+        "body"
+      ]
+    },
+    {
+      "toolkit": "gmail",
+      "tool": "GMAIL_REPLY_TO_THREAD",
+      "version": "20260826_00",
+      "decision": "approval",
+      "approvalAction": "gmail.thread.reply",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "thread_id",
+          "recipient_email",
+          "extra_recipients",
+          "cc",
+          "bcc",
+          "message_body",
+          "is_html"
+        ]
+      },
+      "redactSummaryFields": [
+        "message_body"
+      ]
+    },
+    {
+      "toolkit": "googlecalendar",
+      "tool": "GOOGLECALENDAR_EVENTS_LIST",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "calendarId",
+          "q",
+          "timeMin",
+          "timeMax",
+          "timeZone",
+          "maxResults",
+          "pageToken",
+          "singleEvents",
+          "orderBy",
+          "eventTypes",
+          "showDeleted",
+          "updatedMin"
+        ],
+        "caps": {
+          "maxResults": 50
+        }
+      }
+    },
+    {
+      "toolkit": "googlecalendar",
+      "tool": "GOOGLECALENDAR_FIND_EVENT",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "calendar_id",
+          "event_types",
+          "max_results",
+          "order_by",
+          "query",
+          "single_events",
+          "timeMax",
+          "timeMin"
+        ],
+        "caps": {}
+      }
+    },
+    {
+      "toolkit": "googlecalendar",
+      "tool": "GOOGLECALENDAR_LIST_CALENDARS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "max_results",
+          "page_token",
+          "show_hidden",
+          "show_deleted",
+          "min_access_role"
+        ],
+        "caps": {
+          "max_results": 50
+        }
+      }
+    },
+    {
+      "toolkit": "googlecalendar",
+      "tool": "GOOGLECALENDAR_FIND_FREE_SLOTS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "items",
+          "time_min",
+          "time_max",
+          "timezone"
+        ]
+      }
+    },
+    {
+      "toolkit": "googlecalendar",
+      "tool": "GOOGLECALENDAR_CREATE_EVENT",
+      "version": "20260826_00",
+      "decision": "approval",
+      "approvalAction": "googlecalendar.event.create",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "calendar_id",
+          "summary",
+          "description",
+          "location",
+          "start_datetime",
+          "end_datetime",
+          "event_duration_hour",
+          "event_duration_minutes",
+          "timezone",
+          "attendees",
+          "recurrence",
+          "visibility",
+          "send_updates",
+          "transparency",
+          "create_meeting_room",
+          "guestsCanModify",
+          "guestsCanInviteOthers",
+          "guestsCanSeeOtherGuests"
+        ]
+      },
+      "redactSummaryFields": [
+        "description"
+      ]
+    },
+    {
+      "toolkit": "googlecalendar",
+      "tool": "GOOGLECALENDAR_PATCH_EVENT",
+      "version": "20260826_00",
+      "decision": "approval",
+      "approvalAction": "googlecalendar.event.patch",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "event_id",
+          "calendar_id",
+          "summary",
+          "description",
+          "location",
+          "start_time",
+          "end_time",
+          "timezone",
+          "attendees",
+          "recurrence",
+          "status",
+          "visibility",
+          "send_updates",
+          "reminders",
+          "rsvp_response"
+        ]
+      },
+      "redactSummaryFields": [
+        "description"
+      ]
+    },
+    {
+      "toolkit": "googlecalendar",
+      "tool": "GOOGLECALENDAR_DELETE_EVENT",
+      "version": "20260826_00",
+      "decision": "approval",
+      "approvalAction": "googlecalendar.event.delete",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "event_id",
+          "calendar_id",
+          "send_updates"
+        ]
+      }
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_FETCH_CONVERSATION_HISTORY",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "channel",
+          "limit",
+          "cursor",
+          "latest",
+          "oldest",
+          "inclusive"
+        ],
+        "caps": {
+          "limit": 50
+        }
+      }
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_FETCH_MESSAGE_THREAD_FROM_A_CONVERSATION",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "channel",
+          "ts",
+          "limit",
+          "cursor",
+          "latest",
+          "oldest",
+          "inclusive"
+        ],
+        "caps": {
+          "limit": 50
+        }
+      }
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_LIST_ALL_CHANNELS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "limit",
+          "cursor",
+          "types",
+          "team_id",
+          "exclude_archived"
+        ],
+        "caps": {
+          "limit": 50
+        }
+      }
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_FIND_USERS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "search_query",
+          "email",
+          "limit",
+          "exact_match",
+          "include_bots"
+        ],
+        "caps": {
+          "limit": 50
+        }
+      }
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_FIND_USER_BY_EMAIL_ADDRESS",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "email"
+        ]
+      }
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_SEARCH_MESSAGES",
+      "version": "20260826_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "query",
+          "sort",
+          "sort_dir",
+          "count",
+          "page",
+          "cursor",
+          "highlight"
+        ],
+        "caps": {
+          "count": 50,
+          "page": 20
+        }
+      }
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_CHAT_POST_MESSAGE",
+      "version": "20260826_00",
+      "decision": "approval",
+      "approvalAction": "slack.message.post",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "channel",
+          "text",
+          "markdown_text",
+          "thread_ts",
+          "mrkdwn",
+          "unfurl_links",
+          "unfurl_media",
+          "reply_broadcast"
+        ]
+      },
+      "redactSummaryFields": [
+        "text",
+        "markdown_text"
+      ]
+    },
+    {
+      "toolkit": "slack",
+      "tool": "SLACK_ADD_REACTION_TO_AN_ITEM",
+      "version": "20260826_00",
+      "decision": "approval",
+      "approvalAction": "slack.reaction.add",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "channel",
+          "timestamp",
+          "name"
+        ]
+      }
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_SEARCH_NOTION_PAGE",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "query",
+          "filter_value",
+          "filter_property",
+          "direction",
+          "timestamp",
+          "page_size",
+          "start_cursor"
+        ],
+        "caps": {
+          "page_size": 50
+        }
+      }
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_FETCH_BLOCK_CONTENTS",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "block_id",
+          "page_size",
+          "start_cursor"
+        ],
+        "caps": {}
+      }
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_FETCH_DATABASE",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "database_id"
+        ]
+      }
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_QUERY_DATABASE",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "database_id",
+          "sorts",
+          "page_size",
+          "start_cursor"
+        ],
+        "caps": {
+          "page_size": 50
+        }
+      }
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_FETCH_COMMENTS",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "page_id",
+          "block_id",
+          "page_size",
+          "start_cursor"
+        ],
+        "caps": {
+          "page_size": 50
+        }
+      }
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_GET_ABOUT_ME",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": []
+      }
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_CREATE_NOTION_PAGE",
+      "version": "20260819_00",
+      "decision": "approval",
+      "approvalAction": "notion.page.create",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "parent_id",
+          "title",
+          "markdown",
+          "icon",
+          "cover"
+        ]
+      },
+      "redactSummaryFields": [
+        "markdown"
+      ]
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_ADD_PAGE_CONTENT",
+      "version": "20260819_00",
+      "decision": "approval",
+      "approvalAction": "notion.page.append_content",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "parent_block_id",
+          "content_block",
+          "after"
+        ]
+      },
+      "redactSummaryFields": [
+        "content_block"
+      ]
+    },
+    {
+      "toolkit": "notion",
+      "tool": "NOTION_CREATE_COMMENT",
+      "version": "20260819_00",
+      "decision": "approval",
+      "approvalAction": "notion.comment.create",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "comment",
+          "discussion_id",
+          "parent_page_id"
+        ]
+      },
+      "redactSummaryFields": [
+        "comment"
+      ]
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_LIST_LINEAR_ISSUES",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "first",
+          "after",
+          "project_id",
+          "assignee_id"
+        ],
+        "caps": {
+          "first": 50
+        }
+      }
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_GET_LINEAR_ISSUE",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "issue_id"
+        ]
+      }
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_LIST_LINEAR_PROJECTS",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "first",
+          "after"
+        ],
+        "caps": {
+          "first": 50
+        }
+      }
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_LIST_LINEAR_TEAMS",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "first",
+          "after",
+          "project_id"
+        ],
+        "caps": {
+          "first": 50
+        }
+      }
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_LIST_LINEAR_CYCLES",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "first",
+          "after"
+        ],
+        "caps": {
+          "first": 50
+        }
+      }
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_LIST_LINEAR_STATES",
+      "version": "20260819_00",
+      "decision": "read",
+      "maxOutputBytes": 65536,
+      "argumentRules": {
+        "allow": [
+          "team_id",
+          "first",
+          "after"
+        ],
+        "caps": {
+          "first": 50
+        }
+      }
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_CREATE_LINEAR_ISSUE",
+      "version": "20260819_00",
+      "decision": "approval",
+      "approvalAction": "linear.issue.create",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "title",
+          "description",
+          "team_id",
+          "project_id",
+          "assignee_id",
+          "state_id",
+          "priority",
+          "label_ids",
+          "due_date",
+          "estimate",
+          "cycle_id",
+          "parent_id"
+        ]
+      },
+      "redactSummaryFields": [
+        "description"
+      ]
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_CREATE_LINEAR_COMMENT",
+      "version": "20260819_00",
+      "decision": "approval",
+      "approvalAction": "linear.comment.create",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "issueId",
+          "body"
+        ]
+      },
+      "redactSummaryFields": [
+        "body"
+      ]
+    },
+    {
+      "toolkit": "linear",
+      "tool": "LINEAR_UPDATE_ISSUE",
+      "version": "20260819_00",
+      "decision": "approval",
+      "approvalAction": "linear.issue.update",
+      "maxOutputBytes": 16384,
+      "argumentRules": {
+        "allow": [
+          "issueId",
+          "title",
+          "description",
+          "teamId",
+          "projectId",
+          "assigneeId",
+          "stateId",
+          "priority",
+          "labelIds",
+          "dueDate",
+          "estimate",
+          "cycleId",
+          "parentId"
+        ]
+      },
+      "redactSummaryFields": [
+        "description"
+      ]
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_GET_REPOSITORY_CONTENT",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 262144,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "path",
+          "ref"
+        ],
+        "caps": {}
+      }
+    },
+    {
+      "toolkit": "github",
+      "tool": "GITHUB_GET_A_TREE",
+      "version": "20260815_00",
+      "decision": "read",
+      "maxOutputBytes": 262144,
+      "argumentRules": {
+        "allow": [
+          "owner",
+          "repo",
+          "tree_sha",
+          "recursive"
+        ],
+        "caps": {}
+      }
+    }
+  ]
+}

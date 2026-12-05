@@ -1,0 +1,16 @@
+/* Post-setup onboarding checklist on the personal home surface.
+   A raised panel (ui-panel) holding a tile list in a well: each step is a row
+   with a status dot — no bordered chips, no rule under the head. */
+
+.onboarding-checklist { display: grid; gap: 10px; margin: 0 0 12px; }
+.onboarding-checklist[data-loading="true"] { display: flex; align-items: center; justify-content: center; color: var(--ink-faint); min-height: 56px; }
+.onboarding-checklist-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.onboarding-checklist-title { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: var(--weight-black); color: var(--ink); }
+.onboarding-checklist-title svg { color: var(--accent-deep); }
+.onboarding-checklist-dismiss { width: 28px; height: 28px; }
+.onboarding-checklist-item .ui-tile-leading { width: 22px; height: 22px; }
+.onboarding-checklist-item .ui-tile-title { font-size: var(--text-sm); }
+.onboarding-checklist-item[data-done="true"] .ui-tile-title { color: var(--ink-soft); }
+.onboarding-checklist-go { color: var(--ink-faint); font-size: var(--text-md); transition: color 140ms var(--ease-out), transform 140ms var(--ease-out); }
+.onboarding-checklist-item:hover .onboarding-checklist-go { color: var(--accent-ink); transform: translateX(2px); }
+.onboarding-checklist-note { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 4px; color: var(--ink-faint); font-size: var(--text-2xs); line-height: 1.5; }

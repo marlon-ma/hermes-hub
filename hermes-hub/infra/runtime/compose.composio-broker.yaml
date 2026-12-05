@@ -1,0 +1,102 @@
+# Personal Composio execution broker (plan review §3b Amendment 2).
+#
+# Topology: agent CLI -> personal-tool-gateway sidecar -> THIS container ->
+# Composio. The agent holds no credential; each gateway sidecar holds only its
+# per-runtime bearer token (minted by the provisioner via secret_env()); this
+# container alone holds the Composio project API key. No ports are published —
+# the broker is reachable only on the internal docker network below, which
+# personal runtimes join via the opt-in overlay compose.personal-composio.yaml
+# (next task), keeping the strangler flag real.
+#
+# One-time host setup (rootless docker, as the hermes user):
+#
+#   docker network create hermes-personal-composio-net
+#
+#   # Broker env file — root-owned, mode 0600 (never in the repo or argv):
+#   #   /home/hermes/.config/hermes-hub/composio-broker.env
+#   # containing exactly:
+#   #   COMPOSIO_PERSONAL_API_KEY=...            (personal project key)
+#   #   COMPOSIO_PERSONAL_ID_SALT=...            (>= 32 chars, openssl rand -base64 48;
+#   #                                             rotating it orphans all derived identities)
+#   #   COMPOSIO_BASE_URL=https://backend.composio.dev
+#   # (HERMES_COMPOSIO_POLICY_FILE / _REGISTRY_FILE / _AUDIT_DIR are fixed to
+#   #  the container mount points via `environment:` below.)
+#
+#   # Read-only inputs (owner-only modes — the broker refuses a registry
+#   # readable by group/others):
+#   #   ${HERMES_RUNTIME_ROOT}/composio-broker/personal_composio_broker.py   (0500)
+#   #   ${HERMES_RUNTIME_ROOT}/composio-broker/policy-catalog.json           (0600, copy of
+#   #                                             lib/composio/policy-catalog.json)
+#   #   ${HERMES_RUNTIME_ROOT}/composio/runtime-registry.json        (0600, written by
+#   #                                             the provisioner: {"runtimes":{"<runtime_id>":
+#   #                                             {"token_sha256":"<hex>","user_id":"<auth uuid>"}}})
+#
+#   # Kill-switch file (incident control, docs/runbooks/COMPOSIO_INCIDENTS.md):
+#   # rw for the host operator, ro inside the container. MUST exist as a file
+#   # before `up` (a missing bind source becomes a directory = switch inert):
+#   #   printf '{}' > ${HERMES_RUNTIME_ROOT}/composio/kill-switch.json
+#   #   chmod 0600 ${HERMES_RUNTIME_ROOT}/composio/kill-switch.json
+#   # Shape (all keys optional; `{}` = everything enabled; a malformed file
+#   # fails CLOSED = global disable):
+#   #   {"global_disabled":false,"toolkits":[],"tools":["toolkit/tool"],
+#   #    "users":["<auth uuid>"],"runtimes":["<runtime uuid>"],"writes_disabled":false}
+#   # Edits apply on the next request (mtime reload, no restart). EDIT IN
+#   # PLACE (printf/tee redirection) — editors that replace the file via
+#   # rename (vim, sed -i) break the single-file bind mount's inode and the
+#   # container keeps reading the old content.
+#
+#   # Writable audit volume:
+#   #   install -d -m 0700 ${HERMES_RUNTIME_ROOT}/composio-broker-audit
+#
+#   docker compose -f compose.composio-broker.yaml up -d
+#
+# Image precedent: same runtime image + python3 entrypoint as the
+# model-gateway service in compose.pilot.yaml.
+
+name: hermes-composio-broker
+
+services:
+  composio-broker:
+    image: ${HERMES_IMAGE:-hermes-agent:29112be-hc96bef67e428}
+    container_name: hermes-composio-broker
+    restart: unless-stopped
+    entrypoint: ["python3"]
+    command: ["/opt/composio-broker/personal_composio_broker.py"]
+    env_file:
+      # root-owned 0600 — holds COMPOSIO_PERSONAL_API_KEY + _ID_SALT + base URL.
+      - /home/hermes/.config/hermes-hub/composio-broker.env
+    environment:
+      HERMES_COMPOSIO_POLICY_FILE: /run/composio/policy-catalog.json
+      HERMES_COMPOSIO_REGISTRY_FILE: /run/composio/runtime-registry.json
+      HERMES_COMPOSIO_KILL_FILE: /run/composio/kill-switch.json
+      HERMES_COMPOSIO_AUDIT_DIR: /opt/composio-audit
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/composio-broker/personal_composio_broker.py:/opt/composio-broker/personal_composio_broker.py:ro
+      - ${HERMES_RUNTIME_ROOT}/composio-broker/policy-catalog.json:/run/composio/policy-catalog.json:ro
+      - ${HERMES_RUNTIME_ROOT}/composio/runtime-registry.json:/run/composio/runtime-registry.json:ro
+      # Kill switch: host-writable, container read-only (see header docs).
+      - ${HERMES_RUNTIME_ROOT}/composio/kill-switch.json:/run/composio/kill-switch.json:ro
+      - ${HERMES_RUNTIME_ROOT}/composio-broker-audit:/opt/composio-audit
+    networks:
+      - composio
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 0.5
+    # No `ports:` on purpose — internal network only.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8793/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+
+networks:
+  composio:
+    external: true
+    name: hermes-personal-composio-net

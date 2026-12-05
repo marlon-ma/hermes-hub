@@ -1,0 +1,73 @@
+/* chat — area-specific rules migrated off pages.css during the 2026-09-06 tonal redesign.
+   No 1px dividers here: rows separate by tone and padding (see ui.css). */
+@layer components {
+  /* ---------- Agent conversation panel (agent-conversation.tsx, agent-setup-chat.tsx) ---------- */
+  .agent-conversation { max-width: 920px; min-height: 620px; margin: 0 auto; overflow: hidden; }
+  /* Header is a tonal band on the panel — what the old border-bottom used to draw. */
+  .agent-conversation-header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--well); }
+  .agent-conversation-header > span:nth-child(2) { display: grid; gap: 1px; }
+  .agent-conversation-header strong { font-size: var(--text-sm); font-weight: var(--weight-bold); }
+  .agent-conversation-header small { color: var(--ink-faint); font-size: var(--text-2xs); }
+  .agent-conversation-header .status-pill { margin-left: auto; }
+  .agent-conversation-avatar { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); }
+  /* The setup surface hosts the real chat transcript, so it owns layout only —
+     bubbles, markdown, and the composer come from chat.css. */
+  .agent-conversation .hermes-chat { min-height: 460px; }
+  .agent-conversation-created { display: grid; gap: 8px; padding: 12px 22px 0; }
+  /* Footer is a well band: no rule above it. */
+  .agent-conversation-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; background: var(--well); }
+  .agent-conversation-actions > div { display: flex; align-items: center; gap: 10px; color: var(--positive); }
+  .agent-conversation-actions > div > span { display: grid; gap: 1px; color: var(--ink); }
+  .agent-conversation-actions strong { font-size: var(--text-xs); font-weight: var(--weight-bold); }
+  .agent-conversation-actions small { color: var(--ink-faint); font-size: var(--text-2xs); }
+  @media (max-width: 720px) {
+    .agent-conversation-actions { align-items: stretch; flex-direction: column; }
+  }
+
+  /* Earlier conversations on this surface: a wrapping strip of compact tiles
+     (TileList direction="row") sitting in a well; the open one is selected. */
+  .agent-chat-history { padding: 12px 18px 0; }
+  .agent-chat-history .ui-well { padding: 4px; }
+  .agent-chat-history .ui-tile { gap: 7px; padding: 7px 11px; border-radius: 10px; }
+  .agent-chat-history .ui-tile-title { font-size: var(--text-xs); font-weight: var(--weight-regular); }
+  .agent-chat-history .ui-tile-title > span { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agent-chat-history .ui-tile-leading svg { width: 13px; height: 13px; color: var(--ink-faint); }
+  .agent-chat-history .ui-tile-trailing { font-size: var(--text-2xs); }
+  .agent-chat-history .ui-tile[data-selected="true"] { color: var(--accent-ink); }
+  .agent-chat-history .ui-tile[data-selected="true"] :is(.ui-tile-trailing, .ui-tile-leading svg) { color: var(--accent-deep); }
+  .agent-chat-history-new .ui-tile-title { color: var(--accent-deep); font-weight: var(--weight-bold); }
+  .agent-chat-history-error { margin: 8px 18px 0; padding: 9px 12px; border-radius: 12px; background: var(--attention-soft); color: var(--attention); font-size: var(--text-2xs); }
+
+  /* ---------- Share dialog choice cards (conversation-share-dialog.tsx) ----------
+     Base rules live in pages.css "Share dialog"; these lift the bordered
+     audience buttons onto tone. */
+  .share-dialog .share-audience > button { border: 0; background: var(--well); box-shadow: none; transition: background 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+  .share-dialog .share-audience > button:hover { background: var(--surface-hover); }
+  .share-dialog .share-audience > button[data-active="true"] { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); }
+  .share-dialog .share-audience small { font-size: var(--text-2xs); }
+
+  /* ---------- Shared room chat (room-chat.tsx) ----------
+     rooms.css (agents area) still draws the frame; these win on specificity. */
+  /* Fits above the bottom-right status dock instead of running under it. */
+  .workspace-page .room-chat { height: calc(100dvh - 160px); min-height: 460px; border: 0; box-shadow: var(--ring), var(--shadow-panel); }
+  .workspace-page .room-chat .icon-button { flex: none; }
+  /* Same 28px mascot the chat hub uses beside a reply, not the 62px default. */
+  .workspace-page .room-message-avatar .saad-mascot { width: 28px; height: 28px; }
+  .workspace-page .room-message-avatar .saad-mascot-glow { display: none; }
+  .workspace-page .room-message p { border: 0; background: var(--well); font-size: var(--text-md); }
+  .workspace-page .room-message[data-role="user"] p { background: var(--bubble-user); color: var(--bubble-user-ink); border-radius: 18px 18px 4px 18px; }
+  .workspace-page .room-message-name { font-size: var(--text-xs); }
+  .workspace-page .room-message-name em { font-size: var(--text-2xs); }
+  /* Composer band at the foot of the panel: well tone, filled field, focus ring. */
+  .workspace-page .room-composer { border: 0; padding: 12px 16px 10px; background: var(--well); }
+  .workspace-page .room-composer textarea { border: 0; background: var(--surface); box-shadow: var(--ring); border-radius: 13px; font-size: var(--text-md); transition: box-shadow 150ms var(--ease-out); }
+  .workspace-page .room-composer textarea:focus-visible { box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--focus); }
+  .workspace-page .room-composer-send { border-radius: 13px; }
+  .workspace-page .room-send-hint, .workspace-page .room-send-error { padding: 0 16px 12px; background: var(--well); font-size: var(--text-2xs); }
+  .workspace-page .room-send-error[role="alert"] { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: var(--attention-soft); }
+  .workspace-page .room-send-error p { margin: 0; }
+  /* Room directory cards (app/(hub)/rooms/page.tsx). */
+  .workspace-page .room-card { border: 0; box-shadow: var(--ring), var(--shadow-panel); transition: box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out); }
+  .workspace-page .room-card:hover { box-shadow: var(--ring-strong), var(--shadow-float); transform: translateY(-1px); }
+  .workspace-page .room-card-meta { font-size: var(--text-2xs); }
+}

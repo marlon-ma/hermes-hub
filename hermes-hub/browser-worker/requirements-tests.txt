@@ -1,0 +1,2 @@
+# Match the worker image's Playwright range; tests launch an isolated Chromium.
+playwright>=1.49,<2

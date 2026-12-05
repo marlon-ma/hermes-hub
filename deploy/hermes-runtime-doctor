@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""hermes-runtime-doctor — auto-recover wedged employee runtime containers.
+
+The incident this exists for (observed 2026-08-06): a personal runtime's agent
+turn spun at ~100% CPU with memory pinned at its 1 GiB limit. The single-threaded
+worker claimed that turn and blocked on its stream, so every later Slack DM
+queued behind it and "My Saad" went silent for ~40 minutes until a human noticed
+and restarted the container by hand. Nothing was watching.
+
+This is that watchman. It is deliberately a DETERMINISTIC watchdog, not an agent:
+it can restart a wedged container and nothing else. It never `docker exec`s into
+a container, never reads a workspace, never runs model output. An LLM with root
+docker access to every employee's private container would be an enormous attack
+surface and a privacy hole; a script that only ever "detect wedge -> restart" is
+auditable and cannot be prompt-injected into doing anything else.
+
+WHAT IT TOUCHES
+  - Only containers whose name matches RUNTIME_PATTERN and is NOT on DENYLIST.
+  - The company brain container, the model gateway, the codex broker, the
+    registry/tool-gateway sidecars, and the browser stack are all denied — this
+    only restarts an employee's own wedged personal runtime.
+
+WEDGE SIGNAL (conservative, to never kill a legitimately long turn). Two paths:
+  1. cpu+mem (~12 min): pegged (CPU >= CPU_PEG) AND under memory pressure
+     (mem >= MEM_PRESSURE of its limit), sustained across WEDGE_STREAK checks —
+     the original "stuck turn pinning memory" wedge.
+  2. cpu_spin (~25 min): pegged CPU ALONE, sustained across CPU_ONLY_STREAK
+     checks, regardless of memory — catches a pure CPU spin (e.g. the
+     lifecycle_guard shlex infinite loop) that path 1 misses when memory is fine.
+     The far longer streak is what keeps a genuinely heavy task from tripping it.
+
+ON WEDGE
+  docker restart the one container (data lives on its /opt/data volume and
+  survives), restart the worker so it drops the stuck stream and drains the
+  queue, post one #saad-ops alert, and enter a per-container COOLDOWN so a
+  container that re-wedges immediately is reported once, not restart-looped.
+
+Install (root):
+  install -m 0755 deploy/hermes-runtime-doctor /usr/local/sbin/hermes-runtime-doctor
+  install -m 0644 deploy/hermes-runtime-doctor.service /etc/systemd/system/
+  # env: OPS_SLACK_CHANNEL_ID + MY_SAAD_SLACK_BOT_TOKEN in /root/.hermes-alert.env
+  systemctl daemon-reload && systemctl enable --now hermes-runtime-doctor
+Test first with DRY_RUN=1 (logs what it WOULD restart, touches nothing).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+
+INTERVAL = int(os.environ.get("DOCTOR_INTERVAL_SECONDS", "60"))
+WEDGE_STREAK = int(os.environ.get("DOCTOR_WEDGE_STREAK", "12"))  # * INTERVAL = ~12 min
+CPU_PEG = float(os.environ.get("DOCTOR_CPU_PEG", "90"))          # percent
+MEM_PRESSURE = float(os.environ.get("DOCTOR_MEM_PRESSURE", "0.94"))  # fraction of limit
+# A pure CPU spin with NO memory pressure — e.g. the lifecycle_guard shlex
+# infinite loop (2026-08-07): 204% CPU for 3.5h, memory only 58%, so the
+# mem-pressure wedge above never tripped and it burned a core for hours. This
+# second path catches a runtime pegged for far longer than any real turn could
+# run, regardless of memory. The streak is deliberately long (~25 min) so a
+# genuinely heavy but legitimate task is never mistaken for a wedge.
+CPU_ONLY_STREAK = int(os.environ.get("DOCTOR_CPU_ONLY_STREAK", "25"))  # * INTERVAL = ~25 min
+COOLDOWN_SECONDS = int(os.environ.get("DOCTOR_COOLDOWN_SECONDS", "1800"))
+DRY_RUN = os.environ.get("DRY_RUN", "").strip() not in ("", "0", "false", "no")
+
+# An employee runtime's main container. The provisioner names it
+# hermes-personal-u-<hash>-personal-1 (and older hermes-<name>-personal).
+RUNTIME_PATTERN = re.compile(r"^hermes-(personal-u-[0-9a-f]+-personal-1|[a-z0-9-]+-personal)$")
+# Never restarted, whatever their state — different trust domain or shared infra.
+DENYLIST = re.compile(
+    r"company|model-gateway|codex-auth|registry|tool-gateway|browser|steel|dashboard"
+)
+
+DOCKER_ENV = {
+    "XDG_RUNTIME_DIR": "/run/user/1000",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+}
+
+
+def log(message: str) -> None:
+    print(f"runtime_doctor {message}", flush=True)
+
+
+def docker(*args: str, timeout: int = 30) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["sudo", "-u", "hermes", "env", *[f"{k}={v}" for k, v in DOCKER_ENV.items()],
+         "docker", *args],
+        check=False, capture_output=True, text=True, timeout=timeout,
+    )
+
+
+def _to_mib(text: str) -> float:
+    """'1019MiB' / '1.02GiB' / '535.8MiB' -> MiB float. 0.0 on anything odd."""
+    match = re.match(r"([0-9.]+)\s*([KMGT]?i?B)", text.strip())
+    if not match:
+        return 0.0
+    value, unit = float(match.group(1)), match.group(2)
+    scale = {"B": 1 / 1048576, "KiB": 1 / 1024, "MiB": 1, "GiB": 1024, "TiB": 1048576}
+    return value * scale.get(unit, 0.0)
+
+
+def sample() -> dict[str, tuple[float, float]]:
+    """{container_name: (cpu_percent, mem_fraction_of_limit)} for watched containers."""
+    result = docker("stats", "--no-stream", "--format",
+                    "{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}")
+    if result.returncode != 0:
+        log(f"stats_failed rc={result.returncode} err={result.stderr.strip()[:120]}")
+        return {}
+    out: dict[str, tuple[float, float]] = {}
+    for line in result.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        name, cpu_raw, mem_raw = parts
+        if not RUNTIME_PATTERN.match(name) or DENYLIST.search(name):
+            continue
+        try:
+            cpu = float(cpu_raw.strip().rstrip("%"))
+        except ValueError:
+            continue
+        used, _, limit = mem_raw.partition("/")
+        used_mib, limit_mib = _to_mib(used), _to_mib(limit)
+        frac = (used_mib / limit_mib) if limit_mib > 0 else 0.0
+        out[name] = (cpu, frac)
+    return out
+
+
+def ops_notify(text: str) -> None:
+    token = os.environ.get("MY_SAAD_SLACK_BOT_TOKEN", "").strip()
+    channel = os.environ.get("OPS_SLACK_CHANNEL_ID", "").strip()
+    if not token or not channel:
+        return
+    try:
+        body = json.dumps({"channel": channel, "text": text}).encode()
+        request = urllib.request.Request(
+            "https://slack.com/api/chat.postMessage", data=body, method="POST",
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        )
+        urllib.request.urlopen(request, timeout=5).read()
+    except Exception:
+        pass  # An alert that fails must never take the doctor down.
+
+
+def recover(name: str, *, reason: str = "cpu+mem", minutes: int = 0) -> None:
+    detail = (
+        "pegged CPU + memory pressure" if reason == "cpu+mem"
+        else "pegged CPU with no progress (spin)"
+    )
+    if DRY_RUN:
+        log(f"DRY_RUN would_restart container={name} reason={reason} + worker")
+        ops_notify(f":test_tube: [doctor DRY_RUN] would restart wedged runtime {name} ({detail}, {minutes} min)")
+        return
+    log(f"restart container={name} reason={reason}")
+    docker("restart", "-t", "15", name, timeout=60)
+    subprocess.run(["systemctl", "restart", "hermes-runtime-worker"], check=False, timeout=60)
+    ops_notify(
+        f":rotating_light: runtime-doctor restarted a wedged runtime: {name} "
+        f"({detail} > {minutes} min). Worker restarted to drain the queue."
+    )
+
+
+def main() -> int:
+    log(f"start interval={INTERVAL}s streak={WEDGE_STREAK} cpu_only_streak={CPU_ONLY_STREAK} "
+        f"cpu_peg={CPU_PEG} mem_pressure={MEM_PRESSURE} dry_run={DRY_RUN}")
+    streak: dict[str, int] = {}       # pegged CPU + memory pressure
+    cpu_streak: dict[str, int] = {}   # pegged CPU alone (spin), needs a longer run
+    cooldown_until: dict[str, float] = {}
+    while True:
+        try:
+            now = time.monotonic()
+            stats = sample()
+            for name, (cpu, mem_frac) in stats.items():
+                pegged = cpu >= CPU_PEG
+                streak[name] = streak.get(name, 0) + 1 if (pegged and mem_frac >= MEM_PRESSURE) else 0
+                cpu_streak[name] = cpu_streak.get(name, 0) + 1 if pegged else 0
+                mem_wedge = streak[name] >= WEDGE_STREAK
+                cpu_wedge = cpu_streak[name] >= CPU_ONLY_STREAK
+                if (mem_wedge or cpu_wedge) and now >= cooldown_until.get(name, 0):
+                    reason = "cpu+mem" if mem_wedge else "cpu_spin"
+                    minutes = (streak[name] if mem_wedge else cpu_streak[name]) * INTERVAL // 60
+                    log(f"wedge_confirmed container={name} reason={reason} cpu={cpu} "
+                        f"mem_frac={mem_frac:.2f} minutes={minutes}")
+                    recover(name, reason=reason, minutes=minutes)
+                    streak[name] = 0
+                    cpu_streak[name] = 0
+                    cooldown_until[name] = now + COOLDOWN_SECONDS
+            # Forget containers that vanished (restarted/removed) so streaks reset.
+            for gone in [n for n in list(streak) if n not in stats]:
+                streak.pop(gone, None)
+                cpu_streak.pop(gone, None)
+        except Exception as error:  # noqa: BLE001 — the loop must outlive any single check.
+            log(f"loop_error type={type(error).__name__} detail={str(error)[:120]}")
+        time.sleep(INTERVAL)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

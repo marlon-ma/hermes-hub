@@ -1,0 +1,131 @@
+name: ${EMPLOYEE_PROJECT}
+
+x-runtime: &runtime
+  image: ${HERMES_IMAGE:?HERMES_IMAGE must reference the converged patched runtime image}
+  restart: unless-stopped
+  stop_grace_period: 45s
+  pids_limit: 256
+  # 1cpu/1g wedged under real dev work (running the hermes test suite + parallel
+  # delegate children); incident 2026-08-06. Raised on the 4vCPU/8GB droplet.
+  # Keep in step with delegation.max_concurrent_children in the provisioner.
+  mem_limit: 3g
+  cpus: 2.0
+  read_only: true
+  cap_drop:
+    - ALL
+  cap_add:
+    - CHOWN
+    - DAC_OVERRIDE
+    - FOWNER
+    - SETGID
+    - SETUID
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /run:rw,exec,nosuid,nodev,size=32m,mode=755
+    - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+  environment:
+    HERMES_UID: "10000"
+    HERMES_GID: "10000"
+    API_SERVER_HOST: "0.0.0.0"
+    API_SERVER_MODEL_NAME: "${HERMES_API_SERVER_MODEL_NAME:-openai-codex/gpt-5.6-terra}"
+    HERMES_AGENT_TIMEOUT: "600"
+    HERMES_AGENT_TIMEOUT_WARNING: "300"
+  command: ["gateway", "run"]
+  healthcheck:
+    test:
+      [
+        "CMD-SHELL",
+        "curl -fsS -H 'Authorization: Bearer '$${API_SERVER_KEY} http://127.0.0.1:8642/p/default/health/detailed >/dev/null",
+      ]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 60s
+
+services:
+  company:
+    <<: *runtime
+    env_file:
+      - ${HERMES_RUNTIME_ROOT}/secrets/${EMPLOYEE_SLUG}-company.env
+    ports:
+      - "127.0.0.1:${COMPANY_PORT}:8642"
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/data/${EMPLOYEE_SLUG}-company:/opt/data
+      - ${HERMES_RUNTIME_ROOT}/company-base/hawala-current:/opt/company-base:ro
+    networks:
+      - company-runtime
+    labels:
+      com.hawala.hermes.runtime-id: "${COMPANY_RUNTIME_ID}"
+      com.hawala.hermes.workspace-kind: company
+      com.hawala.hermes.employee-slug: "${EMPLOYEE_SLUG}"
+
+  personal:
+    <<: *runtime
+    env_file:
+      - ${HERMES_RUNTIME_ROOT}/secrets/${EMPLOYEE_SLUG}-personal.env
+    ports:
+      - "127.0.0.1:${PERSONAL_PORT}:8642"
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/data/${EMPLOYEE_SLUG}-personal:/opt/data
+    networks:
+      - personal-runtime
+    labels:
+      com.hawala.hermes.runtime-id: "${PERSONAL_RUNTIME_ID}"
+      com.hawala.hermes.workspace-kind: personal
+      com.hawala.hermes.employee-slug: "${EMPLOYEE_SLUG}"
+
+  # Agent registration is personal-only: private Agents are built inside an
+  # employee's own runtime, so the Company runtime deliberately gets no
+  # registrar. See infra/runtime/compose.personal.yaml for the full rationale.
+  personal-agent-registry:
+    image: ${HERMES_IMAGE:?HERMES_IMAGE must reference the converged patched runtime image}
+    user: "0:0"
+    restart: unless-stopped
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.5
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["python"]
+    command: ["/opt/data/.hub/agent_registry_mcp.py"]
+    env_file:
+      - path: ${HERMES_RUNTIME_ROOT}/secrets/${EMPLOYEE_SLUG}-agent-registry.env
+        required: false
+    environment:
+      HERMES_HOME: /opt/data
+      HERMES_AGENT_REGISTRY_HOST: 0.0.0.0
+      HERMES_AGENT_REGISTRY_PORT: "8791"
+      HERMES_AGENT_REGISTRY_RUNTIME_ID: "${PERSONAL_RUNTIME_ID}"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/data/${EMPLOYEE_SLUG}-personal:/opt/data
+    networks:
+      personal-runtime:
+        aliases:
+          - agent-registry
+    labels:
+      com.hawala.hermes.component: personal-agent-registry
+      com.hawala.hermes.employee-slug: "${EMPLOYEE_SLUG}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8791/healthz', timeout=3).read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+networks:
+  company-runtime: {}
+  personal-runtime: {}

@@ -1,0 +1,83 @@
+/* Shared visual vocabulary for all workspaces. Local components own behavior
+   and layout; these classes keep their headers, tabs and controls consistent. */
+.workspace-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-header-gap); min-width: 0; }
+/* Tabs are a segmented pill strip (see .ui-segmented in ui.css) — no underline,
+   no rule across the page. Keep both class names on the element so existing
+   selectors and e2e locators keep working. */
+.workspace-tabs {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--well);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.workspace-tabs::-webkit-scrollbar { display: none; }
+.workspace-tabs > :is(button, a) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 7px;
+  min-height: var(--segmented-item-height);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+.workspace-tabs > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [data-active="true"]) {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--ring), 0 1px 2px rgba(31, 30, 29, 0.06);
+}
+.workspace-tabs > :is(button, a):hover { color: var(--ink); }
+.workspace-tabs > :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.workspace-tabs > :is(button, a) :is(small, em, [data-tab-count]) {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: var(--radius-pill); background: var(--tile-hover); color: var(--ink-soft);
+  font-size: var(--text-2xs); font-style: normal; font-weight: var(--weight-bold); line-height: 1;
+}
+.workspace-tabs > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [data-active="true"]) :is(small, em, [data-tab-count]) { background: var(--accent-soft); color: var(--accent-ink); }
+.workspace-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.workspace-filters > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+  cursor: pointer;
+}
+.workspace-filters > :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [data-active="true"]) { background: var(--ink); color: var(--surface); }
+.workspace-filters > :is(button, a):hover:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="page"]):not([data-active="true"]) { background: var(--surface); color: var(--ink); }
+.workspace-filters > :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.workspace-filters > :is(button, a) :is(small, em) { color: inherit; opacity: .75; font-size: 12px; font-style: normal; font-weight: 400; }
+.workspace-panel { min-width: 0; border: 0; border-radius: var(--workspace-panel-radius); background: var(--surface); box-shadow: var(--ring), var(--shadow-panel); }
+@media (max-width: 640px) {
+  .workspace-tabs { gap: 2px; }
+  .workspace-tabs > :is(button, a) { min-height: var(--touch-control-height); }
+  .workspace-page { gap: 20px; }
+}

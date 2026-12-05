@@ -1,0 +1,34 @@
+# Opt-in overlay: joins ONE Personal runtime's tool-gateway sidecar to the
+# Composio execution broker (compose.composio-broker.yaml). Applied as an extra
+# -f AFTER compose.personal.yaml by provision-employee-runtimes.py when the
+# Composio path is enabled (HERMES_COMPOSIO_ENABLED=true or --composio).
+#
+# Trust boundaries (plan review §3b Amendment 2):
+# - ONLY the personal-tool-gateway service receives the per-runtime broker
+#   token (secrets/${EMPLOYEE_SLUG}-composio.env, minted by the provisioner via
+#   composio_secret_env(), 0600) and a leg on the broker network. The agent
+#   container is deliberately untouched: it keeps zero Composio credentials,
+#   env vars, and no network route to the broker.
+# - The shared policy catalog (the same JSON the broker enforces —
+#   ${HERMES_RUNTIME_ROOT}/composio-broker/policy-catalog.json, installed by
+#   the composio-broker setup) is mounted read-only so the gateway can classify
+#   approval-class tools locally and write proposals without a broker round
+#   trip. If the host copy is absent, drop the volume + env lines below — the
+#   gateway then falls back to reacting to the broker's 403 approval_required.
+
+services:
+  personal-tool-gateway:
+    env_file:
+      # HERMES_COMPOSIO_BROKER_URL + HERMES_COMPOSIO_RUNTIME_TOKEN.
+      - ${HERMES_RUNTIME_ROOT}/secrets/${EMPLOYEE_SLUG}-composio.env
+    environment:
+      HERMES_COMPOSIO_POLICY_FILE: /run/composio/policy-catalog.json
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/composio-broker/policy-catalog.json:/run/composio/policy-catalog.json:ro
+    networks:
+      composio: {}
+
+networks:
+  composio:
+    external: true
+    name: hermes-personal-composio-net

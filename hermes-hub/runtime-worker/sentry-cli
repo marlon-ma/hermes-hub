@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# NOT Hermes ops error tracking (that is SENTRY_DSN_HUB/SENTRY_DSN_WORKER —
+# see .env.example and docs/SENTRY_READONLY_TOKEN.md). This shim bootstraps
+# @sentry/cli INSIDE the agent container for the Company Brain's read-only
+# Sentry investigation capability, pending SENTRY_AUTH_TOKEN
+# (COMPANY_BRAIN_CAPABILITY_MIGRATION.md).
+
+tool_root="/opt/data/.sentry-tools"
+sentry_bin="${tool_root}/node_modules/.bin/sentry-cli"
+if [[ ! -x "${sentry_bin}" ]]; then
+  lock_dir="/opt/data/.sentry-tools.lock"
+  while ! mkdir "${lock_dir}" 2>/dev/null; do
+    sleep 1
+  done
+  trap 'rmdir "${lock_dir}" 2>/dev/null || true' EXIT
+  if [[ ! -x "${sentry_bin}" ]]; then
+    export HOME="/opt/data"
+    export npm_config_cache="/opt/data/.cache/npm"
+    mkdir -p "${npm_config_cache}"
+    npm install \
+      --prefix "${tool_root}" \
+      --omit=dev \
+      --no-audit \
+      --no-fund \
+      '@sentry/cli@3.6.2'
+  fi
+  rmdir "${lock_dir}" 2>/dev/null || true
+  trap - EXIT
+fi
+
+exec "${sentry_bin}" "$@"

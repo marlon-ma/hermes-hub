@@ -1,0 +1,14 @@
+# Per-platform skill visibility policy — the git carrier for what
+# `sync-skills-visibility.py` enforces on a runtime's config.yaml
+# (skills.disabled unions with skills.platform_disabled.<platform>;
+# read by hermes_cli/skills_config.py, pinned in CONFIG_CONTRACT).
+#
+# NOT YET ADOPTED: the 2026-08-07 Slack trim (171 exposed -> 86) lives only in
+# the company runtime's live config.yaml. To adopt it, run --export there (see
+# the script docstring), replace this file's `skills:` section with the output,
+# and commit. Until then this manifest enforces nothing and --check passes.
+schema_version: 1
+skills:
+  disabled: []
+  platform_disabled:
+    slack: []

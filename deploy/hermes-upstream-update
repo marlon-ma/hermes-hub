@@ -1,0 +1,1095 @@
+#!/usr/bin/env python3
+"""Check for, verify, and roll a new hermes-agent image — gated, canaried, reversible.
+
+`hermes-agent` is upstream (github.com/NousResearch/hermes-agent) and moves fast.
+Staying current matters; doing it blind does not. Every runtime on this host runs
+one pinned image tag, and a bad roll takes out an employee's agent along with the
+Google tokens it brokers, so this script automates the *judgment*, not just the
+`docker compose up`:
+
+  fetch → build candidate → contract check → canary → soak → roll one at a time
+                                    │           │              │
+                                    └ abort     └ rollback     └ stop + rollback
+
+What the contract check covers, and what it does not
+----------------------------------------------------
+`check-upstream-contract.py` verifies the ~35 places Hawala reaches into the
+image — private functions like `_save_mcp_server`, keywords like `only_if_absent`,
+CLI flags like `--idempotency-key`. Those are the breakages that are otherwise
+invisible: lazy imports inside functions, so nothing fails at build or in CI, only
+in production when an employee clicks Connect.
+
+It does NOT verify that Hermes itself still behaves well. 162 commits of an agent
+framework can change tool semantics or prompt behaviour in ways no static check
+catches. That is what the canary and the soak are for, and why the previous image
+is never deleted.
+
+Modes
+-----
+  --check      (default) report how far behind we are. Builds nothing.
+  --install    the full pipeline above.
+  --dry-run    print the plan for --install without touching anything.
+
+Run as root; docker work is done as the `hermes` user against its rootless daemon.
+stdlib only, matching hermes-ops-digest and hermes-alert.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+ENV_FILE = os.environ.get("HERMES_ALERT_ENV", "/root/.hermes-alert.env")
+RUNTIME_USER = os.environ.get("HERMES_RUNTIME_USER", "hermes")
+RUNTIME_HOME = os.environ.get("HERMES_RUNTIME_HOME", "/home/hermes")
+RUNTIME_ROOT = os.environ.get("HERMES_RUNTIME_ROOT", f"{RUNTIME_HOME}/runtimes")
+AGENT_SRC = os.environ.get("HERMES_AGENT_SRC", f"{RUNTIME_HOME}/.hermes/hermes-agent")
+HUB_LIB = os.environ.get("HERMES_HUB_LIB", f"{RUNTIME_HOME}/.local/lib/hermes-hub")
+PILOT_COMPOSE = f"{RUNTIME_ROOT}/compose.pilot.yaml"
+PERSONAL_COMPOSE = os.environ.get("HERMES_PERSONAL_COMPOSE", f"{RUNTIME_HOME}/hermes-hub-runtime/compose.personal.yaml")
+DEPLOYMENTS = f"{RUNTIME_ROOT}/deployments"
+LOCK_PATH = "/run/hermes-upstream-update.lock"
+LOCK_BUSY_EXIT = getattr(os, "EX_TEMPFAIL", 75)
+PATCH_PATH = os.environ.get(
+    "HERMES_RUNTIME_PATCH",
+    "/usr/local/share/hermes-hub/patches/hermes-agent-api-server-session-chat-v1.patch",
+)
+BROWSER_PATCH_PATH = os.environ.get(
+    "HERMES_BROWSER_MULTIMODAL_PATCH",
+    "/usr/local/share/hermes-hub/patches/hermes-agent-browser-multimodal.patch",
+)
+API_PATCH_FILES = frozenset({"gateway/platforms/api_server.py"})
+BROWSER_PATCH_FILES = frozenset({"tools/mcp_tool.py", "tools/browser_multimodal.py"})
+CURRENT_IMAGE_MANIFEST = os.environ.get(
+    "HERMES_CURRENT_IMAGE_MANIFEST",
+    f"{RUNTIME_HOME}/.local/state/hermes-hub/current-runtime-image.json",
+)
+# One-time migration seed for hosts that predate the converged manifest and
+# already have a mixed fleet. After the first successful roll the manifest's
+# full upstream SHA always wins. Override explicitly for another installation.
+BOOTSTRAP_UPSTREAM_SHA = os.environ.get(
+    "HERMES_RUNTIME_BOOTSTRAP_SHA",
+    "1be70d63548845eb8918c08ed698cda0674cf9a7",
+)
+
+DOCKER_ENV = {
+    "XDG_RUNTIME_DIR": "/run/user/1000",
+    "DOCKER_HOST": "unix:///run/user/1000/docker.sock",
+    # Compose interpolates ${HERMES_RUNTIME_ROOT} etc. while parsing the file,
+    # before --env-file values apply. The canary's runtimes/.env only held the
+    # model name, so canary and rollback both died with "HERMES_RUNTIME_ROOT
+    # variable is not set" (2026-08-09). Shell env wins over --env-file, so
+    # passing these here fixes every roll path without touching the per-deploy
+    # files.
+    "HERMES_RUNTIME_ROOT": RUNTIME_ROOT,
+    "HERMES_RUNTIME_USER": RUNTIME_USER,
+    "HERMES_RUNTIME_HOME": RUNTIME_HOME,
+}
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+IMAGE_TAG = re.compile(
+    r"^hermes-agent:(?P<sha>[0-9a-f]{7,40})(?:-h(?P<patch>[0-9a-f]{12}))?$"
+)
+UPSTREAM_REPO = os.environ.get("HERMES_UPSTREAM_REPO", "NousResearch/hermes-agent")
+# Health gates. A runtime that has not gone healthy in this long is a failed roll,
+# not a slow one — the compose healthchecks give themselves 60s start_period.
+HEALTH_TIMEOUT = int(os.environ.get("HERMES_UPDATE_HEALTH_TIMEOUT", "240"))
+SOAK_SECONDS = int(os.environ.get("HERMES_UPDATE_SOAK", "300"))
+
+
+def log(message: str) -> None:
+    print(f"hermes-upstream-update: {message}", flush=True)
+
+
+def load_env(path: str) -> dict[str, str]:
+    env: dict[str, str] = {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    name, value = line.split("=", 1)
+                    env[name.strip()] = value.strip().strip("\"'")
+    except OSError:
+        pass
+    return env
+
+
+def post_slack(text: str) -> None:
+    """Best-effort ops notification. Never allowed to fail the update."""
+    env = load_env(ENV_FILE)
+    token = env.get("MY_SAAD_SLACK_BOT_TOKEN") or os.environ.get("MY_SAAD_SLACK_BOT_TOKEN", "")
+    channel = env.get("OPS_SLACK_CHANNEL_ID") or os.environ.get("OPS_SLACK_CHANNEL_ID", "")
+    if not token or not channel:
+        log("no slack token/channel configured; skipping notification")
+        return
+    try:
+        request = urllib.request.Request(
+            "https://slack.com/api/chat.postMessage",
+            data=json.dumps({"channel": channel, "text": text}).encode("utf-8"),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=utf-8"},
+        )
+        with urllib.request.urlopen(request, timeout=15) as response:
+            body = json.loads(response.read())
+            if not body.get("ok"):
+                log(f"slack error {body.get('error')}")
+    except Exception as error:
+        log(f"slack notification failed: {type(error).__name__}")
+
+
+def run(command: list[str], *, timeout: int = 300, check: bool = True, cwd: str | None = None) -> subprocess.CompletedProcess:
+    completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout, cwd=cwd, check=False)
+    if check and completed.returncode != 0:
+        detail = " ".join((completed.stderr or completed.stdout or "").strip().split())[:400]
+        raise RuntimeError(f"{' '.join(command[:4])} failed rc={completed.returncode}: {detail}")
+    return completed
+
+
+def as_runtime_user(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+    """Run a docker command as the rootless-docker owner."""
+    prefix = ["sudo", "-u", RUNTIME_USER] + [f"{k}={v}" for k, v in DOCKER_ENV.items()]
+    return run(prefix + command, **kwargs)
+
+
+def git(args: list[str], *, cwd: str = AGENT_SRC, check: bool = True) -> str:
+    # safe.directory: the checkout is owned by `hermes` and this runs as root.
+    completed = run(["git", "-c", f"safe.directory={cwd}", "-C", cwd] + args, check=check, timeout=180)
+    return completed.stdout.strip()
+
+
+def image_identity(tag: str) -> tuple[str, str | None] | None:
+    """Return (upstream sha/prefix, patch digest prefix) for a managed tag."""
+    match = IMAGE_TAG.fullmatch(tag or "")
+    if match is None:
+        return None
+    return match.group("sha"), match.group("patch")
+
+
+def runtime_patch() -> tuple[tuple[str, ...], str]:
+    """Validate both immutable artifacts and identify the complete patch set.
+
+    Each artifact has its own exact file allowlist. Names and payload lengths
+    frame the digest so neither file order nor concatenation is ambiguous.
+    """
+    digest = hashlib.sha256(b"hermes-runtime-patches-v1\0")
+    artifacts = (
+        ("hermes-agent-api-server-session-chat-v1.patch", PATCH_PATH, API_PATCH_FILES),
+        ("hermes-agent-browser-multimodal.patch", BROWSER_PATCH_PATH, BROWSER_PATCH_FILES),
+    )
+    for name, path, allowed in artifacts:
+        if not os.path.isfile(path) or os.path.islink(path):
+            raise RuntimeError(f"required runtime patch is missing or a symlink: {path}")
+        with open(path, "rb") as handle:
+            metadata = os.fstat(handle.fileno())
+            if metadata.st_mode & 0o222 or (os.geteuid() == 0 and metadata.st_uid != 0):
+                raise RuntimeError(f"runtime patch must be immutable and root-owned when run as root: {path}")
+            payload = handle.read()
+        if not payload:
+            raise RuntimeError(f"required runtime patch is empty: {path}")
+        try:
+            patch_text = payload.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise RuntimeError(f"runtime patch is not UTF-8: {path}") from error
+        headers = re.findall(r"^diff --git a/(\S+) b/(\S+)$", patch_text, flags=re.MULTILINE)
+        expected = {(relative, relative) for relative in allowed}
+        if set(headers) != expected or len(headers) != len(expected):
+            raise RuntimeError(f"runtime patch {name} must modify only {sorted(allowed)}; found {headers or 'no diff header'}")
+        if re.search(r"^(?:new file mode|new mode|old mode|deleted file mode) 120000$", patch_text, re.MULTILINE):
+            raise RuntimeError(f"runtime patch must not introduce or modify symlinks: {path}")
+        digest.update(name.encode("utf-8") + b"\0" + len(payload).to_bytes(8, "big") + payload)
+    return tuple(path for _, path, _ in artifacts), digest.hexdigest()
+
+
+def patch_upstream_ref(patch_text: str) -> str | None:
+    """The upstream tag the installed patch was rebased onto, from its
+    ``Upstream-Ref:`` header line (git apply ignores leading mail-style
+    headers). Used only to explain an apply failure, never to pick a target."""
+    match = re.search(r"^Upstream-Ref:\s*(\S+)\s*$", patch_text, flags=re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def read_current_manifest() -> dict[str, str] | None:
+    """Read the last fully-converged fleet identity."""
+    try:
+        with open(CURRENT_IMAGE_MANIFEST, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError, TypeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    image = payload.get("image")
+    upstream_sha = payload.get("upstream_sha")
+    patch_digest = payload.get("patch_digest")
+    identity = image_identity(image) if isinstance(image, str) else None
+    if (
+        payload.get("schema") != 1
+        or identity is None
+        or identity[1] is None
+        or not isinstance(upstream_sha, str)
+        or not SHA.fullmatch(upstream_sha)
+        or len(upstream_sha) != 40
+        or not isinstance(patch_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", patch_digest)
+        or identity[0] != upstream_sha[: len(identity[0])]
+        or identity[1] != patch_digest[:12]
+    ):
+        return None
+    return {
+        "image": image,
+        "upstream_sha": upstream_sha,
+        "patch_digest": patch_digest,
+    }
+
+
+def write_current_manifest(tag: str, upstream_sha: str, patch_digest: str) -> None:
+    """Atomically publish a fleet identity only after every live roll passed."""
+    identity = image_identity(tag)
+    if (
+        identity is None
+        or identity[1] != patch_digest[:12]
+        or identity[0] != upstream_sha[: len(identity[0])]
+    ):
+        raise RuntimeError("refusing to write inconsistent runtime image manifest")
+    directory = os.path.dirname(CURRENT_IMAGE_MANIFEST)
+    os.makedirs(directory, mode=0o750, exist_ok=True)
+    payload = {
+        "schema": 1,
+        "image": tag,
+        "upstream_sha": upstream_sha,
+        "patch_digest": patch_digest,
+        "updated_at": int(time.time()),
+    }
+    refresh_compose_root_env(tag)
+    fd, temporary = tempfile.mkstemp(prefix=".current-runtime-image.", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o640)
+        shutil.chown(temporary, user=RUNTIME_USER, group=RUNTIME_USER)
+        os.replace(temporary, CURRENT_IMAGE_MANIFEST)
+        directory_fd = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+# --------------------------------------------------------------------------
+# Discovery
+# --------------------------------------------------------------------------
+
+def current_image() -> str:
+    """The last fully-converged tag, with a live-fleet bootstrap fallback.
+
+    Deployment env files are desired inputs, not inventory: retired files and
+    half-finished rolls can disagree with the containers actually serving
+    traffic. Once present, the atomic manifest is authoritative. A pre-manifest
+    installation may bootstrap only from one unanimous live image.
+    """
+    manifest = read_current_manifest()
+    if manifest is not None:
+        return manifest["image"]
+    tags = {
+        tag
+        for project_tags in fleet_inventory().values()
+        for tag in project_tags
+    }
+    if len(tags) == 1:
+        only = next(iter(tags))
+        return only if image_identity(only) is not None else ""
+    return ""
+
+
+def personal_deployments() -> list[dict[str, str]]:
+    found: list[dict[str, str]] = []
+    if not os.path.isdir(DEPLOYMENTS):
+        return found
+    for slug in sorted(os.listdir(DEPLOYMENTS)):
+        env_path = f"{DEPLOYMENTS}/{slug}/personal-deployment.env"
+        env = load_env(env_path)
+        project = env.get("PERSONAL_PROJECT", "")
+        if not project:
+            continue
+        # Skip stale/retired deployments (env file without containers): they
+        # would corrupt current_image()'s pinned tag and make a roll target
+        # whose wait_healthy() fails with "no containers" (2026-08-09: a dead
+        # u-54a59 directory did exactly this).
+        if not containers_for_project(project):
+            continue
+        found.append({"env_path": env_path, "project": project, "slug": slug})
+    return found
+
+
+def containers_for_project(project: str) -> list[str]:
+    completed = as_runtime_user(
+        ["docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={project}", "--format", "{{.Names}}"],
+        check=False, timeout=60,
+    )
+    return [name for name in completed.stdout.split() if name]
+
+
+def container_image(container: str) -> str:
+    completed = as_runtime_user(
+        ["docker", "inspect", container, "--format", "{{.Config.Image}}"],
+        check=False,
+        timeout=60,
+    )
+    return completed.stdout.strip() if completed.returncode == 0 else ""
+
+
+def container_compose_service(container: str) -> str:
+    completed = as_runtime_user(
+        [
+            "docker", "inspect", container, "--format",
+            '{{ index .Config.Labels "com.docker.compose.service" }}',
+        ],
+        check=False,
+        timeout=60,
+    )
+    return completed.stdout.strip() if completed.returncode == 0 else ""
+
+
+def primary_runtime_service(project: str) -> str:
+    if project == "hermes-pilot":
+        return "marlon-company"
+    if project.startswith("hermes-personal-"):
+        return "personal"
+    raise RuntimeError(f"unsupported managed runtime project: {project}")
+
+
+def primary_runtime_containers(project: str) -> list[str]:
+    expected_service = primary_runtime_service(project)
+    return [
+        name
+        for name in containers_for_project(project)
+        if container_compose_service(name) == expected_service
+    ]
+
+
+def project_managed_images(project: str) -> set[str]:
+    """Return images for the agent-serving container, not project sidecars.
+
+    Pilot model/broker sidecars intentionally share the compose project and
+    image family, but they are not session-chat runtimes and may be on another
+    compatible revision. Including them made an otherwise healthy primary
+    runtime look like an ambiguous rollback target.
+    """
+    return {
+        tag
+        for tag in (container_image(name) for name in primary_runtime_containers(project))
+        if tag.startswith("hermes-agent:")
+    }
+
+
+def project_rollback_image(project: str) -> str:
+    """Return the one image a failed project roll can safely restore.
+
+    Desired env files are not rollback evidence: they can be stale after an
+    interrupted roll. Refuse to mutate the primary runtime unless its live
+    agent-serving container has one managed image that can be restored exactly.
+    """
+    images = project_managed_images(project)
+    if len(images) != 1:
+        raise RuntimeError(
+            f"{project} has no unambiguous live rollback image: {sorted(images)}"
+        )
+    return next(iter(images))
+
+
+def fleet_inventory() -> dict[str, set[str]]:
+    """Return image tags from live container config, grouped by compose project."""
+    projects = ["hermes-pilot"]
+    projects.extend(item["project"] for item in personal_deployments())
+    inventory: dict[str, set[str]] = {}
+    for project in dict.fromkeys(projects):
+        managed = project_managed_images(project)
+        if managed:
+            inventory[project] = managed
+    return inventory
+
+
+def fleet_image_tags(inventory: dict[str, set[str]] | None = None) -> set[str]:
+    inventory = fleet_inventory() if inventory is None else inventory
+    return {tag for tags in inventory.values() for tag in tags}
+
+
+def fleet_is_converged(
+    tag: str,
+    *,
+    expected_projects: set[str] | None = None,
+    inventory: dict[str, set[str]] | None = None,
+) -> tuple[bool, str]:
+    inventory = fleet_inventory() if inventory is None else inventory
+    if expected_projects:
+        missing = sorted(expected_projects - set(inventory))
+        if missing:
+            return False, f"missing live projects: {', '.join(missing)}"
+    wrong = {
+        project: sorted(tags)
+        for project, tags in inventory.items()
+        if tags != {tag}
+    }
+    if wrong:
+        return False, f"mixed fleet: {wrong}"
+    if not inventory:
+        return False, "fleet inventory is empty"
+    return True, f"{len(inventory)} project(s) on {tag}"
+
+
+def health_of(container: str) -> str:
+    completed = as_runtime_user(
+        ["docker", "inspect", container, "--format", "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}"],
+        check=False, timeout=60,
+    )
+    return completed.stdout.strip()
+
+
+def wait_healthy(containers: list[str], timeout: int = HEALTH_TIMEOUT) -> tuple[bool, str]:
+    # `all([])` is True, so without this an empty list — a mistyped compose
+    # project, or containers that were never created — would report a healthy
+    # roll of nothing and wave the rest of the fleet through.
+    if not containers:
+        return False, "no containers"
+    deadline = time.monotonic() + timeout
+    last = ""
+    while time.monotonic() < deadline:
+        states = {name: health_of(name) for name in containers}
+        last = ", ".join(f"{name.split('-')[-2]}={state}" for name, state in states.items())
+        if all(state in {"healthy", "running"} for state in states.values()):
+            return True, last
+        if any(state in {"exited", "dead"} for state in states.values()):
+            return False, last
+        time.sleep(5)
+    return False, last or "no containers"
+
+
+# --------------------------------------------------------------------------
+# Build + verify
+# --------------------------------------------------------------------------
+
+def build_candidate(sha: str, tag: str, expected_patch_digest: str) -> None:
+    """Build from a detached worktree so the live checkout is never moved.
+
+    Checking out a new sha in AGENT_SRC would change the tree under a running
+    system for the whole build; a worktree keeps the blast radius at zero if the
+    build fails halfway.
+    """
+    worktree = tempfile.mkdtemp(prefix="hermes-agent-candidate-", dir="/tmp")
+    try:
+        log(f"creating worktree at {sha[:12]}")
+        git(["worktree", "add", "--detach", worktree, sha])
+        patch_paths, patch_digest = runtime_patch()
+        if patch_digest != expected_patch_digest:
+            raise RuntimeError("runtime patch changed after candidate identity was selected")
+        apply_prefix = ["git", "-c", f"safe.directory={worktree}", "-C", worktree, "apply"]
+        # Both operations are required. --check provides a clear incompatibility
+        # gate; the second call is what makes the versioned Hub contract part of
+        # the candidate image. No best-effort/fuzz fallback is permitted.
+        for patch_path in patch_paths:
+            try:
+                run(apply_prefix + ["--check", patch_path], timeout=180)
+            except RuntimeError as error:
+                try:
+                    with open(patch_path, "r", encoding="utf-8") as handle:
+                        declared = patch_upstream_ref(handle.read())
+                except OSError:
+                    declared = None
+                hint = (
+                    f" The installed patch was rebased onto upstream {declared}; "
+                    f"roll to it first: hermes-upstream-update --install --ref {declared}"
+                    if declared
+                    else " Rebase the patch (hermes-hub/runtime-worker/patches/README.md)."
+                )
+                raise RuntimeError(
+                    f"runtime patch does not apply to upstream {sha[:12]}: {error}.{hint}"
+                ) from error
+            run(apply_prefix + [patch_path], timeout=180)
+        changed_files = set(
+            run(
+                [
+                    "git", "-c", f"safe.directory={worktree}", "-C", worktree,
+                    "diff", "--name-only", "--",
+                ],
+                timeout=180,
+            ).stdout.splitlines()
+        )
+        untracked_files = set(
+            run(
+                [
+                    "git", "-c", f"safe.directory={worktree}", "-C", worktree,
+                    "ls-files", "--others",
+                ],
+                timeout=180,
+            ).stdout.splitlines()
+        )
+        if changed_files | untracked_files != API_PATCH_FILES | BROWSER_PATCH_FILES:
+            raise RuntimeError(
+                "runtime patch escaped the allowed integration seams: "
+                f"{sorted(changed_files | untracked_files)}"
+            )
+        _, applied_digest = runtime_patch()
+        if applied_digest != expected_patch_digest:
+            raise RuntimeError("runtime patch changed while candidate was being prepared")
+        shutil.chown(worktree, user=RUNTIME_USER, group=RUNTIME_USER)
+        run(["chown", "-R", f"{RUNTIME_USER}:{RUNTIME_USER}", worktree], timeout=300)
+        log(f"building {tag} with runtime patch set {patch_digest[:12]} (this takes a while)")
+        as_runtime_user(["docker", "build", "-t", tag, worktree], timeout=3600)
+    finally:
+        git(["worktree", "remove", "--force", worktree], check=False)
+        shutil.rmtree(worktree, ignore_errors=True)
+
+
+def contract_check(tag: str) -> tuple[bool, str]:
+    """Run the integration-surface check inside the candidate image."""
+    contract = f"{HUB_LIB}/upstream_contract.py"
+    checker = f"{HUB_LIB}/check-upstream-contract.py"
+    for path in (contract, checker):
+        if not os.path.isfile(path):
+            return False, f"contract checker is not installed: {path}"
+    completed = as_runtime_user([
+        "docker", "run", "--rm", "--network", "none",
+        "-v", f"{contract}:/tmp/upstream_contract.py:ro",
+        "-v", f"{checker}:/tmp/check.py:ro",
+        "--entrypoint", "python", tag, "/tmp/check.py",
+    ], check=False, timeout=600)
+    return completed.returncode == 0, (completed.stdout or completed.stderr).strip()
+
+
+# --------------------------------------------------------------------------
+# Rolling
+# --------------------------------------------------------------------------
+
+def refresh_compose_root_env(tag: str) -> None:
+    """Keep the compose checkout's own .env pinned to the rolled image.
+
+    Rolls pass --env-file {RUNTIME_ROOT}/.env explicitly, but the compose files
+    also live in {RUNTIME_HOME}/hermes-hub-runtime/ next to a .env that docker
+    compose reads by default. Left alone it keeps the bootstrap tag, and any
+    hand-run `docker compose up` from that directory silently downgrades the
+    service (the composio-broker landed back on the Aug-5 image on 2026-09-04).
+    """
+    env_path = f"{RUNTIME_HOME}/hermes-hub-runtime/.env"
+    if not os.path.isfile(env_path):
+        return
+    try:
+        previous = set_env_image(env_path, tag)
+    except OSError as error:
+        log(f"warning: could not refresh {env_path}: {error}")
+        return
+    if previous and previous != tag:
+        log(f"compose root .env: HERMES_IMAGE {previous} -> {tag}")
+
+
+def set_env_image(env_path: str, tag: str) -> str:
+    """Rewrite HERMES_IMAGE in a deployment env file. Returns the previous value."""
+    with open(env_path, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    previous = ""
+    found_image_line = False
+    out: list[str] = []
+    for line in lines:
+        if line.startswith("HERMES_IMAGE="):
+            found_image_line = True
+            previous = line.split("=", 1)[1].strip()
+            out.append(f"HERMES_IMAGE={tag}")
+        else:
+            out.append(line)
+    if not found_image_line:
+        out.append(f"HERMES_IMAGE={tag}")
+    temporary = f"{env_path}.tmp-update"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(out) + "\n")
+    shutil.copymode(env_path, temporary)
+    shutil.chown(temporary, user=RUNTIME_USER, group=RUNTIME_USER)
+    os.replace(temporary, env_path)
+    return previous
+
+
+def compose_up(
+    *,
+    env_path: str | None,
+    compose_file: str,
+    cwd: str,
+    services: tuple[str, ...],
+) -> None:
+    if not services:
+        raise RuntimeError("refusing to roll an entire compose project without explicit services")
+    command = ["docker", "compose"]
+    if env_path:
+        command += ["--env-file", env_path]
+    command += ["-f", compose_file, "up", "-d"]
+    command += list(services)
+    as_runtime_user(command, timeout=900, cwd=cwd)
+
+
+def roll_personal(deployment: dict[str, str], tag: str, *, dry_run: bool) -> tuple[bool, str]:
+    project, env_path = deployment["project"], deployment["env_path"]
+    if dry_run:
+        return True, f"would roll {project} to {tag}"
+    previous = project_rollback_image(project)
+    set_env_image(env_path, tag)
+    try:
+        compose_up(
+            env_path=env_path,
+            compose_file=PERSONAL_COMPOSE,
+            cwd=os.path.dirname(PERSONAL_COMPOSE),
+            services=("personal",),
+        )
+        ok, detail = wait_healthy(primary_runtime_containers(project))
+        if ok:
+            return True, f"{project} healthy on {tag}"
+        raise RuntimeError(f"unhealthy after roll: {detail}")
+    except Exception as error:
+        log(f"rolling back {project} to {previous}: {error}")
+        if previous:
+            set_env_image(env_path, previous)
+            try:
+                compose_up(
+                    env_path=env_path,
+                    compose_file=PERSONAL_COMPOSE,
+                    cwd=os.path.dirname(PERSONAL_COMPOSE),
+                    services=("personal",),
+                )
+                rollback_ok, rollback_detail = wait_healthy(
+                    primary_runtime_containers(project)
+                )
+                if not rollback_ok:
+                    return False, (
+                        f"{project} FAILED and rollback to {previous} is unhealthy: "
+                        f"{rollback_detail}"
+                    )
+            except Exception as rollback_error:
+                return False, f"{project} FAILED and rollback also failed: {rollback_error}"
+        else:
+            return False, f"{project} failed and no unambiguous rollback image exists: {error}"
+        return False, f"{project} failed, rolled back to {previous}: {error}"
+
+
+def roll_pilot(tag: str, *, dry_run: bool) -> tuple[bool, str, str]:
+    """The canary. Company Brain moves first — never an employee's own agent."""
+    env_path = f"{RUNTIME_ROOT}/.env"
+    if dry_run:
+        return True, f"would roll hermes-pilot (canary) to {tag}", ""
+    previous = project_rollback_image("hermes-pilot")
+    if not os.path.isfile(env_path):
+        with open(env_path, "w", encoding="utf-8") as handle:
+            handle.write("")
+        shutil.chown(env_path, user=RUNTIME_USER, group=RUNTIME_USER)
+    set_env_image(env_path, tag)
+    try:
+        compose_up(
+            env_path=env_path,
+            compose_file=PILOT_COMPOSE,
+            cwd=RUNTIME_ROOT,
+            services=("marlon-company",),
+        )
+        ok, detail = wait_healthy(primary_runtime_containers("hermes-pilot"))
+        if ok:
+            return True, f"canary healthy on {tag} ({detail})", previous
+        raise RuntimeError(f"canary unhealthy: {detail}")
+    except Exception as error:
+        log(f"rolling canary back to {previous or '(compose default)'}: {error}")
+        if not previous:
+            return False, f"canary failed and no unambiguous rollback image exists: {error}", previous
+        set_env_image(env_path, previous)
+        try:
+            compose_up(
+                env_path=env_path,
+                compose_file=PILOT_COMPOSE,
+                cwd=RUNTIME_ROOT,
+                services=("marlon-company",),
+            )
+            rollback_ok, rollback_detail = wait_healthy(
+                primary_runtime_containers("hermes-pilot")
+            )
+            if not rollback_ok:
+                return False, (
+                    f"canary FAILED and rollback to {previous} is unhealthy: "
+                    f"{rollback_detail}"
+                ), previous
+        except Exception as rollback_error:
+            return False, f"canary FAILED and rollback also failed: {rollback_error}", previous
+        return False, f"canary failed, rolled back: {error}", previous
+
+
+# --------------------------------------------------------------------------
+# Entry points
+# --------------------------------------------------------------------------
+
+def github_commit_count(base: str, head: str) -> int | None:
+    """Commits between two shas, from GitHub's compare API.
+
+    The vendored checkout is a *shallow* clone, so `git rev-list --count` silently
+    undercounts — it reported 115 where the true distance was 162. The number is
+    only ever shown to a human, but a number that is quietly wrong is worse than
+    no number, so ask the API and fall back to a labelled estimate.
+    """
+    url = f"https://api.github.com/repos/{UPSTREAM_REPO}/compare/{base}...{head}"
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+    token = os.environ.get("GITHUB_TOKEN", "")
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read())
+        ahead = payload.get("ahead_by")
+        return ahead if isinstance(ahead, int) else None
+    except Exception as error:
+        log(f"github compare unavailable ({type(error).__name__}); falling back to the shallow local count")
+        return None
+
+
+# Upstream cuts a release tag (v2026.8.31 = v0.21.0) roughly weekly and each
+# one is a stabilization rollup of the commits since the previous tag. Tracking
+# tags instead of the tip of main means the Sunday run builds a revision that
+# upstream itself chose to stand behind. `main` remains the default so existing
+# installs behave unchanged; set HERMES_UPSTREAM_TRACK=release to switch.
+RELEASE_TAG = re.compile(r"^v(\d{4})\.(\d{1,2})\.(\d{1,2})(?:\.(\d+))?$")
+UPSTREAM_TRACK = os.environ.get("HERMES_UPSTREAM_TRACK", "main").strip().lower()
+
+
+def release_tag_key(tag: str) -> tuple[int, int, int, int] | None:
+    match = RELEASE_TAG.fullmatch(tag)
+    if match is None:
+        return None
+    year, month, day, extra = match.groups()
+    return int(year), int(month), int(day), int(extra or 0)
+
+
+def latest_release_tag() -> str:
+    """Newest v<year>.<month>.<day>[.<n>] tag on origin, by date not by string."""
+    listing = git(["ls-remote", "--tags", "--refs", "origin", "v20*"])
+    tags: list[tuple[tuple[int, int, int, int], str]] = []
+    for line in listing.splitlines():
+        parts = line.split()
+        if len(parts) != 2 or not parts[1].startswith("refs/tags/"):
+            continue
+        tag = parts[1][len("refs/tags/"):]
+        key = release_tag_key(tag)
+        if key is not None:
+            tags.append((key, tag))
+    if not tags:
+        raise RuntimeError("no upstream release tags (v<year>.<month>.<day>) found on origin")
+    return max(tags)[1]
+
+
+def resolve_ref(ref: str) -> str:
+    """Resolve a tag or branch name to a full commit sha, fetching it first.
+    Only conservative ref names are accepted so a ref can never smuggle git
+    options into the fetch."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,120}", ref) or ".." in ref or ref.endswith("."):
+        raise RuntimeError(f"invalid upstream ref: {ref!r}")
+    if release_tag_key(ref) is not None or ref.startswith("v"):
+        git(["fetch", "--quiet", "--depth", "1", "origin", f"refs/tags/{ref}:refs/tags/{ref}"])
+        target = git(["rev-parse", "--verify", f"refs/tags/{ref}^{{commit}}"])
+    else:
+        git(["fetch", "--quiet", "origin", ref])
+        target = git(["rev-parse", "--verify", "FETCH_HEAD^{commit}"])
+    if not SHA.fullmatch(target) or len(target) != 40:
+        raise RuntimeError(f"upstream ref {ref!r} did not resolve to a commit")
+    log(f"resolved upstream ref {ref} -> {target[:12]}")
+    return target
+
+
+def resolve_target(requested: str | None) -> tuple[str, int, bool]:
+    """Returns (target sha, commits behind, count_is_exact)."""
+    log("fetching upstream")
+    requested_resolved = ""
+    if requested:
+        if not SHA.fullmatch(requested):
+            raise RuntimeError(f"invalid target sha: {requested!r}")
+        # Tags carry a seven-character upstream prefix. Prefer a local exact
+        # resolution; remote servers do not generally accept an abbreviated
+        # object id as a fetch ref. Full requested SHAs can still be fetched.
+        requested_resolved = git(
+            ["rev-parse", "--verify", f"{requested}^{{commit}}"], check=False
+        )
+        if not SHA.fullmatch(requested_resolved):
+            if len(requested) < 40:
+                raise RuntimeError(
+                    f"upstream commit prefix {requested!r} is not available in the local checkout"
+                )
+            git(["fetch", "--quiet", "origin", requested])
+            requested_resolved = git(["rev-parse", "--verify", f"{requested}^{{commit}}"])
+    if requested_resolved:
+        target = requested_resolved
+    elif UPSTREAM_TRACK == "release":
+        tag = latest_release_tag()
+        log(f"tracking upstream releases; newest tag is {tag}")
+        target = resolve_ref(tag)
+    else:
+        git(["fetch", "--quiet", "origin", "main"])
+        target = git(["rev-parse", "FETCH_HEAD"])
+    if not SHA.fullmatch(target):
+        raise RuntimeError(f"invalid target sha: {target!r}")
+    pinned_tag = current_image()
+    pinned_identity = image_identity(pinned_tag)
+    pinned = pinned_identity[0] if pinned_identity else ""
+    if not pinned:
+        return target, 0, True
+    exact = github_commit_count(pinned, target)
+    if exact is not None:
+        return target, exact, True
+    counted = git(["rev-list", "--count", f"{pinned}..{target}"], check=False)
+    return target, int(counted) if counted.isdigit() else 0, False
+
+
+def current_upstream_sha() -> str:
+    """Resolve the one upstream revision currently intended across the fleet."""
+    manifest = read_current_manifest()
+    if manifest is not None:
+        return manifest["upstream_sha"]
+    identities = [
+        identity
+        for identity in (image_identity(tag) for tag in fleet_image_tags())
+        if identity is not None
+    ]
+    upstreams = {identity[0] for identity in identities}
+    if len(upstreams) != 1:
+        if SHA.fullmatch(BOOTSTRAP_UPSTREAM_SHA) and len(BOOTSTRAP_UPSTREAM_SHA) == 40:
+            log(
+                "no converged manifest and live fleet has "
+                f"{len(upstreams)} upstream revisions; using explicit bootstrap pin "
+                f"{BOOTSTRAP_UPSTREAM_SHA[:12]}"
+            )
+            return BOOTSTRAP_UPSTREAM_SHA
+        raise RuntimeError(
+            f"cannot repatch a fleet with {len(upstreams)} upstream revisions: {sorted(upstreams)}"
+        )
+    prefix = next(iter(upstreams))
+    resolved = git(["rev-parse", "--verify", f"{prefix}^{{commit}}"], check=False)
+    if not SHA.fullmatch(resolved):
+        if BOOTSTRAP_UPSTREAM_SHA.startswith(prefix):
+            return BOOTSTRAP_UPSTREAM_SHA
+        raise RuntimeError(f"current upstream revision {prefix} is not available locally")
+    return resolved
+
+
+def do_check(target: str | None, notify: bool) -> int:
+    sha, behind, exact = resolve_target(target)
+    _, patch_digest = runtime_patch()
+    candidate = f"hermes-agent:{sha[:7]}-h{patch_digest[:12]}"
+    pinned = current_image()
+    inventory = fleet_inventory()
+    converged, convergence_detail = fleet_is_converged(
+        candidate, inventory=inventory
+    )
+    if behind == 0 and pinned == candidate and converged:
+        log(f"up to date on {pinned}")
+        return 0
+    pinned_identity = image_identity(pinned)
+    pinned_sha = pinned_identity[0] if pinned_identity else ""
+    subjects = (
+        git(["log", "--oneline", "--no-decorate", "-8", f"{pinned_sha}..{sha}"], check=False)
+        if pinned_sha and not sha.startswith(pinned_sha)
+        else ""
+    )
+    # Never present a shallow-clone undercount as if it were the real distance.
+    qualifier = "" if exact else " (at least — the local checkout is shallow)"
+    message = (
+        f"hermes-agent is {behind} commits behind upstream{qualifier}.\n"
+        f"pinned: {pinned or '(no converged manifest)'}  →  candidate: {candidate}\n"
+        f"patch: {patch_digest[:12]}; fleet: {convergence_detail}\n\n{subjects}"
+    )
+    log(message)
+    if notify:
+        post_slack(f":package: {message}\n\nRun `hermes-upstream-update --install` to verify and roll.")
+    return 0
+
+
+def do_install(
+    target: str | None,
+    dry_run: bool,
+    skip_soak: bool,
+    notify: bool = True,
+) -> int:
+    def notify_ops(message: str) -> None:
+        if notify:
+            post_slack(message)
+
+    sha, behind, _ = resolve_target(target)
+    _, patch_digest = runtime_patch()
+    pinned = current_image()
+    tag = f"hermes-agent:{sha[:7]}-h{patch_digest[:12]}"
+    deployments = personal_deployments()
+    expected_projects = {"hermes-pilot"}
+    expected_projects.update(item["project"] for item in deployments)
+    converged, convergence_detail = fleet_is_converged(
+        tag,
+        expected_projects=expected_projects,
+    )
+    if behind == 0 and pinned == tag and converged:
+        log(f"up to date on {tag}; patch and live fleet are converged")
+        return 0
+    log(f"candidate {tag}, {behind} commits ahead of {pinned}")
+    if not converged:
+        log(f"fleet reconciliation required: {convergence_detail}")
+
+    if dry_run:
+        log("DRY RUN — plan:")
+        log(f"  1. apply runtime patch set {patch_digest[:12]} fail-closed and build {tag}")
+        log(f"  2. contract-check {tag} inside the image")
+        log("  3. roll hermes-pilot (canary), wait healthy")
+        log(f"  4. soak {SOAK_SECONDS}s, re-check health")
+        for deployment in deployments:
+            log(f"  5. roll {deployment['project']}, wait healthy, stop on failure")
+        log(f"  6. verify live inventory and atomically publish {CURRENT_IMAGE_MANIFEST}")
+        return 0
+
+    build_candidate(sha, tag, patch_digest)
+    ok, report = contract_check(tag)
+    if not ok:
+        log(f"contract check FAILED:\n{report}")
+        notify_ops(
+            f":x: hermes-agent {sha[:12]} failed the integration contract check — *not rolled*. "
+            f"Still on {pinned}.\n```{report[:2500]}```"
+        )
+        return 1
+    log(f"contract check passed:\n{report}")
+
+    ok, detail, pilot_previous = roll_pilot(tag, dry_run=False)
+    if not ok:
+        notify_ops(f":x: hermes-agent {sha[:12]} canary failed and was rolled back. Still on {pinned}.\n```{detail[:2000]}```")
+        return 1
+    log(detail)
+
+    if not skip_soak:
+        log(f"soaking {SOAK_SECONDS}s before rolling employee runtimes")
+        time.sleep(SOAK_SECONDS)
+        ok, detail = wait_healthy(
+            primary_runtime_containers("hermes-pilot"),
+            timeout=60,
+        )
+        if not ok:
+            log(f"canary degraded during soak: {detail}")
+            rollback_ok, rollback_detail, _ = roll_pilot(
+                pilot_previous,
+                dry_run=False,
+            )
+            if rollback_ok:
+                notify_ops(
+                    f":x: hermes-agent {sha[:12]} degraded during soak; rolled back to "
+                    f"{pilot_previous}.\n```{detail[:1500]}```"
+                )
+            else:
+                notify_ops(
+                    f":rotating_light: hermes-agent {sha[:12]} degraded during soak and "
+                    f"rollback FAILED.\n```{rollback_detail[:2000]}```"
+                )
+            return 1
+
+    rolled, failed = ["hermes-pilot"], []
+    for deployment in deployments:
+        ok, detail = roll_personal(deployment, tag, dry_run=False)
+        log(detail)
+        if ok:
+            rolled.append(deployment["project"])
+        else:
+            failed.append(detail)
+            # Stop the whole roll: one broken runtime is an incident, several is
+            # an outage. The rest stay on the image that is known to work.
+            break
+
+    if failed:
+        notify_ops(
+            f":warning: hermes-agent {sha[:12]} rolled to {len(rolled)} runtime(s) then stopped.\n"
+            f"```{chr(10).join(failed)[:2000]}```\nRemaining runtimes are still on {pinned}."
+        )
+        return 1
+
+    converged, convergence_detail = fleet_is_converged(
+        tag,
+        expected_projects=expected_projects,
+    )
+    if not converged:
+        notify_ops(
+            f":x: hermes-agent {sha[:12]} passed individual health gates but live inventory "
+            f"did not converge; manifest was not advanced. {convergence_detail}"
+        )
+        return 1
+    write_current_manifest(tag, sha, patch_digest)
+
+    notify_ops(
+        f":white_check_mark: hermes-agent updated {pinned} → {tag} ({behind} commits) across "
+        f"{len(rolled)} runtime(s). Contract check, canary soak, live inventory, and "
+        f"patch {patch_digest[:12]} passed."
+    )
+    log(f"done: {len(rolled)} runtimes on {tag}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Check for and roll hermes-agent updates.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Report how far behind upstream we are (default).")
+    mode.add_argument("--install", action="store_true", help="Build, verify, canary, and roll.")
+    parser.add_argument("--sha", help="Target upstream commit. Defaults to origin/main (or the newest release tag when HERMES_UPSTREAM_TRACK=release).")
+    parser.add_argument("--ref", help="Target upstream tag or branch, e.g. v2026.8.31; resolved to a commit before anything else runs.")
+    parser.add_argument(
+        "--repatch-current",
+        action="store_true",
+        help="With --install, keep the current upstream revision and reconcile the installed patch/fleet.",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="With --install, print the plan only.")
+    parser.add_argument("--skip-soak", action="store_true", help="Skip the canary soak. For manual runs only.")
+    parser.add_argument("--no-notify", action="store_true", help="Do not post to Slack.")
+    args = parser.parse_args()
+    if args.sha and args.ref:
+        parser.error("--sha and --ref are mutually exclusive")
+    if args.repatch_current and (not args.install or args.sha or args.ref):
+        parser.error("--repatch-current requires --install and cannot be combined with --sha/--ref")
+
+    if os.geteuid() != 0:
+        log("must run as root")
+        return 2
+
+    lock = open(LOCK_PATH, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        action = "install" if args.install else "check"
+        log(f"another update is already running; {action} was not executed")
+        lock.close()
+        return LOCK_BUSY_EXIT
+
+    try:
+        requested = resolve_ref(args.ref) if args.ref else args.sha
+        if args.install:
+            target = current_upstream_sha() if args.repatch_current else requested
+            return do_install(
+                target,
+                args.dry_run,
+                args.skip_soak,
+                notify=not args.no_notify,
+            )
+        return do_check(requested, not args.no_notify)
+    except Exception as error:
+        detail = f"{type(error).__name__}: {error}"
+        log(f"aborted: {detail}")
+        if not args.no_notify:
+            post_slack(f":x: hermes-upstream-update aborted — {detail[:900]}")
+        return 1
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        lock.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

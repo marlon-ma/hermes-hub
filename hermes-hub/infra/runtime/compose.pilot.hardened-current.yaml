@@ -1,0 +1,79 @@
+name: hermes-pilot
+
+x-runtime: &runtime
+  image: ${HERMES_IMAGE:?HERMES_IMAGE must reference the converged patched runtime image}
+  restart: unless-stopped
+  stop_grace_period: 45s
+  pids_limit: 512
+  mem_limit: 4g
+  cpus: 2.0
+  read_only: true
+  cap_drop:
+    - ALL
+  cap_add:
+    - CHOWN
+    - DAC_OVERRIDE
+    - FOWNER
+    - SETGID
+    - SETUID
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /run:rw,exec,nosuid,nodev,size=32m,mode=755
+    - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+  environment:
+    HERMES_UID: "${HERMES_UID:-10000}"
+    HERMES_GID: "${HERMES_GID:-10000}"
+    API_SERVER_HOST: "0.0.0.0"
+    API_SERVER_MODEL_NAME: "${HERMES_API_SERVER_MODEL_NAME:-openai-codex/gpt-5.6-terra}"
+  command: ["gateway", "run"]
+  healthcheck:
+    test:
+      [
+        "CMD-SHELL",
+        "curl -fsS -H 'Authorization: Bearer '$${API_SERVER_KEY} http://127.0.0.1:8642/p/default/health/detailed >/dev/null",
+      ]
+    interval: 15s
+    timeout: 5s
+    retries: 12
+    start_period: 60s
+
+services:
+  marlon-company:
+    <<: *runtime
+    container_name: hermes-marlon-company
+    env_file:
+      - ${HERMES_RUNTIME_ROOT}/secrets/marlon-company.env
+    ports:
+      - "127.0.0.1:${COMPANY_PORT:-9122}:8642"
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/data/marlon-company:/opt/data
+      - ${HERMES_RUNTIME_ROOT}/company-base/hawala-current:/opt/company-base:ro
+    networks:
+      - company-runtime
+    labels:
+      com.hawala.hermes.runtime-id: "33333337-3333-4333-8333-000000000007"
+      com.hawala.hermes.workspace-kind: company
+      com.hawala.hermes.owner: "admin@example.com"
+
+  marlon-personal:
+    <<: *runtime
+    container_name: hermes-marlon-personal
+    env_file:
+      - ${HERMES_RUNTIME_ROOT}/secrets/marlon-personal.env
+    ports:
+      - "127.0.0.1:${PERSONAL_PORT:-9123}:8642"
+    volumes:
+      - ${HERMES_RUNTIME_ROOT}/data/marlon-personal:/opt/data
+    networks:
+      - personal-runtime
+    labels:
+      com.hawala.hermes.runtime-id: "33333336-3333-4333-8333-000000000006"
+      com.hawala.hermes.workspace-kind: personal
+      com.hawala.hermes.owner: "admin@example.com"
+
+networks:
+  company-runtime:
+    name: hermes-marlon-company-net
+  personal-runtime:
+    name: hermes-marlon-personal-net
